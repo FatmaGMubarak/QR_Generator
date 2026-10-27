@@ -1,262 +1,193 @@
-import { useRef, useState } from "react";
-import { RiDeleteBin5Fill } from "react-icons/ri";
+
+import { useRef, useState, useEffect } from "react";
 import { FaFilePdf } from "react-icons/fa";
-import { ImFilePicture } from "react-icons/im";
+import { RiDeleteBin5Fill } from "react-icons/ri";
 
-const ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/jpg", "image/png"];
-const MAX_SIZE = 5 * 1024 * 1024; // 5MB per file
-export const MAX_MENU_FILES = 10;
+const DEFAULT_MAX_SIZE = 5 * 1024 * 1024; // 5 MB
 
-const formatSize = (bytes) =>
-  bytes < 1024 * 1024
-    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-    : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+const formatSize = (bytes) => {
+  if (bytes < 1024 * 1024) {
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
 
-const makeId = () =>
-  typeof crypto !== "undefined" && crypto.randomUUID
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
 
-/**
- * Controlled multi-file uploader for the menu (images and/or PDFs).
- *
- * entries: [{ id, file: File, url: blobUrl }]
- * onChange(nextEntries)
- * error: optional string from formik
- */
-export default function MenuUploader({ entries = [], onChange, error }) {
+const getFileName = (url = "") => {
+  try {
+    const pathname = new URL(url, window.location.origin).pathname;
+    return decodeURIComponent(pathname.split("/").pop()) || "menu.pdf";
+  } catch {
+    return "menu.pdf";
+  }
+};
+
+export default function MenuUploader({
+  url = "",
+  file = null,
+  onChange,
+  onRemove,
+  maxSize = DEFAULT_MAX_SIZE,
+}) {
   const inputRef = useRef(null);
-  const [rejected, setRejected] = useState([]);
+  const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [localUrl, setLocalUrl] = useState("");
 
-  const addFiles = (fileList) => {
-    const incoming = Array.from(fileList || []);
-    if (!incoming.length) return;
+  // Create a preview URL for the newly selected PDF.
+  useEffect(() => {
+    if (!file) {
+      setLocalUrl("");
+      return;
+    }
 
-    const accepted = [];
-    const problems = [];
-    let slots = MAX_MENU_FILES - entries.length;
+    const objectUrl = URL.createObjectURL(file);
+    setLocalUrl(objectUrl);
 
-    incoming.forEach((file) => {
-      const isDuplicate = [...entries, ...accepted].some(
-        (e) => e.file?.name === file.name && e.file?.size === file.size,
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [file]);
+
+  const displayedUrl = file ? localUrl : url;
+  const displayedName = file?.name || (url ? getFileName(url) : "");
+  const displayedSize = file ? formatSize(file.size) : null;
+
+  const handleFile = (selectedFile) => {
+    if (!selectedFile) return;
+
+    const isPdf =
+      selectedFile.type === "application/pdf" ||
+      selectedFile.name.toLowerCase().endsWith(".pdf");
+
+    if (!isPdf) {
+      setError("برجاء اختيار ملف PDF فقط.");
+      return;
+    }
+
+    if (selectedFile.size > maxSize) {
+      setError(
+        `الحد الأقصى لحجم ملف PDF هو ${formatSize(maxSize)}.`,
       );
+      return;
+    }
 
-      if (!ALLOWED_TYPES.includes(file.type)) {
-        problems.push(`${file.name}: صيغة غير مدعومة (PDF, JPG, PNG فقط)`);
-      } else if (file.size > MAX_SIZE) {
-        problems.push(`${file.name}: الحجم يتجاوز 5 ميجابايت`);
-      } else if (isDuplicate) {
-        problems.push(`${file.name}: تم رفع هذا الملف بالفعل`);
-      } else if (slots <= 0) {
-        problems.push(`${file.name}: الحد الأقصى ${MAX_MENU_FILES} ملفات`);
-      } else {
-        accepted.push({ id: makeId(), file, url: URL.createObjectURL(file) });
-        slots -= 1;
-      }
-    });
+    setError("");
 
-    setRejected(problems);
-    if (accepted.length) onChange([...entries, ...accepted]);
+    // There is only one menu PDF. Selecting another replaces it.
+    onChange(selectedFile);
   };
 
-  const removeEntry = (id) => {
-    const target = entries.find((e) => e.id === id);
-    if (target?.url?.startsWith("blob:")) URL.revokeObjectURL(target.url);
-    setRejected([]);
-    onChange(entries.filter((e) => e.id !== id));
+  const handleRemove = () => {
+    setError("");
+    onRemove?.();
   };
-
-  const clearAll = () => {
-    entries.forEach(
-      (e) => e.url?.startsWith("blob:") && URL.revokeObjectURL(e.url),
-    );
-    setRejected([]);
-    onChange([]);
-  };
-
-  const reachedLimit = entries.length >= MAX_MENU_FILES;
 
   return (
     <div className="w-full">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-2 flex-wrap gap-y-1">
-        <div className="flex items-center gap-x-5">
-          <span className="block text-sm font-bold text-[#475569] mr-1">
-            قائمة الطعام
-          </span>
-          {error && (
-            <p className="text-red-500 text-sm font-bold">{error}</p>
-          )}
-        </div>
+      <div
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          handleFile(event.dataTransfer.files?.[0]);
+        }}
+        className={`rounded-2xl border-2 border-dashed p-5 md:p-6 transition-colors ${
+          dragging
+            ? "border-[#a53860] bg-[#a53860]/5"
+            : "border-[#CBD5E1] bg-[#F8FAFC]"
+        }`}
+      >
+        {displayedUrl ? (
+          <div className="flex flex-col sm:flex-row items-center gap-4">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-red-50 text-red-500">
+              <FaFilePdf size={32} />
+            </div>
 
-        {entries.length > 0 && (
-          <div className="flex items-center gap-x-3">
-            <span className="text-xs font-bold text-[#64748B]">
-              {entries.length} / {MAX_MENU_FILES} ملفات
-            </span>
-            <button
-              type="button"
-              onClick={clearAll}
-              className="text-xs font-bold text-red-500 hover:text-red-700 transition-colors"
-            >
-              حذف الكل
-            </button>
+            <div className="min-w-0 flex-1 text-center sm:text-right">
+              <p className="break-all font-bold text-[#1E293B]">
+                {displayedName}
+              </p>
+
+              <p className="mt-1 text-sm text-[#64748B]">
+                {file
+                  ? `الحجم: ${displayedSize}`
+                  : "ملف PDF محفوظ حاليًا"}
+              </p>
+
+              <div className="mt-3 flex flex-wrap justify-center sm:justify-start gap-3">
+                <a
+                  href={displayedUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg bg-white border border-[#CBD5E1] px-3 py-2 text-sm font-bold text-[#334155] hover:border-[#a53860] hover:text-[#a53860]"
+                >
+                  معاينة PDF
+                </a>
+
+                <button
+                  type="button"
+                  onClick={() => inputRef.current?.click()}
+                  className="rounded-lg bg-[#a53860] px-3 py-2 text-sm font-bold text-white hover:bg-[#8d2f50]"
+                >
+                  تغيير ملف PDF
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleRemove}
+                  className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-bold text-red-600 hover:bg-red-50"
+                >
+                  <RiDeleteBin5Fill />
+                  إزالة
+                </button>
+              </div>
+            </div>
           </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className="flex w-full flex-col items-center justify-center py-5 text-center"
+          >
+            <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-red-50 text-red-500">
+              <FaFilePdf size={32} />
+            </div>
+
+            <p className="font-bold text-[#1E293B]">
+              اضغط لاختيار ملف PDF
+            </p>
+
+            <p className="mt-2 text-sm text-[#64748B]">
+              أو اسحب الملف وأفلته هنا
+            </p>
+
+            <p className="mt-1 text-xs text-[#94A3B8]">
+              ملف واحد فقط، بحد أقصى {formatSize(maxSize)}
+            </p>
+          </button>
         )}
       </div>
 
-      {/* Dropzone */}
-      <label
-        htmlFor="menu-files"
-        onDragOver={(e) => {
-          e.preventDefault();
-          if (!reachedLimit) setDragging(true);
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".pdf,application/pdf"
+        className="hidden"
+        onChange={(event) => {
+          handleFile(event.target.files?.[0]);
+          event.target.value = "";
         }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragging(false);
-          if (!reachedLimit) addFiles(e.dataTransfer.files);
-        }}
-        className={`group flex flex-col sm:flex-row items-center justify-center gap-x-3 gap-y-1 w-full px-5 py-4 border-2 border-dashed rounded-2xl transition-all duration-300 ${
-          reachedLimit
-            ? "bg-slate-100 border-[#CBD5E1] cursor-not-allowed opacity-70"
-            : dragging
-              ? "bg-[#a53860]/5 border-[#a53860] cursor-copy"
-              : "bg-[#F8FAFC] border-[#CBD5E1] hover:border-[#a53860] cursor-pointer"
-        }`}
-      >
-        <div className="flex items-center justify-center w-11 h-11 rounded-2xl bg-[#a53860]/10 text-[#a53860] group-hover:bg-[#a53860] group-hover:text-white transition-all duration-300">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            className="w-6 h-6"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={1.8}
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M12 16V4m0 0L8 8m4-4l4 4M5 16.5v1A2.5 2.5 0 007.5 20h9a2.5 2.5 0 002.5-2.5v-1"
-            />
-          </svg>
-        </div>
-        <div className="text-center sm:text-right">
-          <p className="text-sm font-bold text-[#1E293B] group-hover:text-[#a53860] transition-colors">
-            {reachedLimit
-              ? "تم الوصول للحد الأقصى من الملفات"
-              : entries.length > 0
-                ? "اضغط لاضافة المزيد من الصفحات"
-                : "اضغط أو اسحب الملفات هنا لرفع قائمة الطعام"}
-          </p>
-          <p className="text-xs text-[#94A3B8] mt-0.5 font-medium">
-            صور (JPG, PNG) أو PDF — حتى {MAX_MENU_FILES} ملفات، كل ملف بحد أقصى
-            5 ميجابايت
-          </p>
-        </div>
+      />
 
-        <input
-          ref={inputRef}
-          id="menu-files"
-          type="file"
-          multiple
-          disabled={reachedLimit}
-          accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/png,image/jpeg"
-          className="hidden"
-          onChange={(e) => {
-            addFiles(e.currentTarget.files);
-            e.currentTarget.value = ""; // allow re-selecting the same file
-          }}
-        />
-      </label>
-
-      {/* Rejected files */}
-      {rejected.length > 0 && (
-        <ul className="mt-3 flex flex-col gap-y-1 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
-          {rejected.map((msg, i) => (
-            <li key={i} className="text-xs font-bold text-red-600">
-              • {msg}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {/* Previews */}
-      {entries.length > 0 && (
-        <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {entries.map((entry, index) => {
-            // Entry is either a newly picked file { id, file, url }
-            // or a file already saved on the server { id, name, type, url, remote }
-            const { id, file, url } = entry;
-            const fileName = entry.name ?? file?.name ?? "";
-            const fileType = entry.type ?? file?.type ?? "";
-            const isPdf =
-              fileType === "application/pdf" ||
-              /\.pdf($|\?)/i.test(fileName || url || "");
-            return (
-              <div
-                key={id}
-                className="relative group/card bg-white border border-[#E2E8F0] rounded-2xl overflow-hidden shadow-sm hover:shadow-md hover:border-[#a53860]/40 transition-all"
-              >
-                {/* Order badge */}
-                <span className="absolute top-2 right-2 z-10 min-w-6 h-6 px-1.5 flex items-center justify-center rounded-full bg-[#1E293B]/80 text-white text-xs font-bold">
-                  {index + 1}
-                </span>
-
-                {/* Remove */}
-                <button
-                  type="button"
-                  onClick={() => removeEntry(id)}
-                  title="ازالة الملف"
-                  aria-label={`ازالة ${fileName}`}
-                  className="absolute top-2 left-2 z-10 w-7 h-7 flex items-center justify-center rounded-full bg-[#fa518f] hover:bg-[#fa518f]/80 text-white shadow transition-colors"
-                >
-                  <RiDeleteBin5Fill size={13} />
-                </button>
-
-                {/* Thumbnail (click to open full file) */}
-                <a
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="فتح الملف"
-                  className="block h-32 bg-[#F1F5F9]"
-                >
-                  {isPdf ? (
-                    <div className="w-full h-full flex flex-col items-center justify-center gap-y-1 text-red-500">
-                      <FaFilePdf size={36} />
-                      <span className="text-xs font-extrabold tracking-wider">
-                        PDF
-                      </span>
-                    </div>
-                  ) : url ? (
-                    <img
-                      src={url}
-                      alt={fileName}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-[#64748B]">
-                      <ImFilePicture size={28} />
-                    </div>
-                  )}
-                </a>
-
-                {/* Meta */}
-                <div className="px-3 py-2">
-                  <p className="text-xs font-bold text-[#334155] truncate" dir="ltr">
-                    {fileName}
-                  </p>
-                  <p className="text-[11px] font-medium text-[#94A3B8] mt-0.5">
-                    {entry.remote ? "محفوظ على الصفحة" : formatSize(file.size)}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+      {error && (
+        <p role="alert" className="mt-2 text-sm font-semibold text-red-600">
+          {error}
+        </p>
       )}
     </div>
   );

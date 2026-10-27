@@ -7,7 +7,7 @@ import { IoLogoWhatsapp } from "react-icons/io";
 import { MdKeyboardDoubleArrowLeft, MdImageNotSupported } from "react-icons/md";
 import { FaUserLarge } from "react-icons/fa6";
 import { useDispatch, useSelector } from "react-redux";
-import { fetchProfileById } from "../store/reducers/profileSlice.js";
+import { fetchGeneralProfileById, fetchProfileById } from "../store/reducers/profileSlice.js";
 import { HomeIcon, Mail, SearchX, MenuSquare, ExternalLink } from "lucide-react";
 import { fetchCategories } from "../store/reducers/categorySlice.js";
 
@@ -73,7 +73,20 @@ export default function Profile() {
     if (!slug) return;
     let cancelled = false;
     setFetchStatus("loading");
-    dispatch(fetchProfileById(slug))
+    if(token){
+      dispatch(fetchProfileById(slug))
+      .unwrap()
+      .then((result) => {
+        if (cancelled) return;
+        setFetchStatus(result ? "found" : "notFound");
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.warn("Backend fetch failed, falling back to Firebase:", err);
+        setFetchStatus("notFound");
+      })
+    }else{
+      dispatch(fetchGeneralProfileById(slug))
       .unwrap()
       .then((result) => {
         if (cancelled) return;
@@ -84,6 +97,7 @@ export default function Profile() {
         console.warn("Backend fetch failed, falling back to Firebase:", err);
         setFetchStatus("notFound");
       });
+    }
     return () => {
       cancelled = true;
     };

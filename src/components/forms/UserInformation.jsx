@@ -6,7 +6,6 @@ import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { HiChevronDown } from "react-icons/hi";
 import { RiDeleteBin5Fill } from "react-icons/ri";
-import { ImFilePicture } from "react-icons/im";
 import {
   FaFacebook,
   FaInstagram,
@@ -24,7 +23,6 @@ import {
   MdImage,
   MdRestaurantMenu,
   MdShare,
-  MdCheckCircle,
   MdErrorOutline,
   MdUndo,
   MdPhotoCamera,
@@ -35,40 +33,43 @@ import { createProfile } from "../../store/reducers/profileSlice";
 import { fetchCategories } from "../../store/reducers/categorySlice.js";
 import { fetchUsers } from "../../store/reducers/auth/authSlice.js";
 import notify from "../../hooks/Notifications";
-import AnalyzingImageDemo from "../common/AnalyzingImageDemo";
 import MenuUploader from "./MenuUploader";
 
 /* -------------------------------------------------------------------------- */
-/*                                   config                                   */
+/*                                   CONFIG                                   */
 /* -------------------------------------------------------------------------- */
 
-const MENU_FIELD = "menu[]";
-
-const IMAGE_TYPES = ["image/png", "image/jpg", "image/jpeg"];
-const MAX_IMAGE = 10 * 1024 * 1024;
+const MENU_FIELD = "menu";
+const MAX_MENU_PDF_SIZE = 5 * 1024 * 1024;
 
 const SECTION_FIELDS = {
   media: [],
   personal: ["name", "email", "address", "phoneNumber", "bio"],
-  menu: ["menuEntries"],
+  menu: [],
   social: ["facebookURL", "instagramURL", "tiktokURL", "whatsappNumber"],
 };
 
 const optionalMatch = (regex, message) =>
-  Yup.string().matches(regex, { message, excludeEmptyString: true });
+  Yup.string().matches(regex, {
+    message,
+    excludeEmptyString: true,
+  });
 
 const validationSchema = Yup.object({
   name: Yup.string()
     .min(2, "*برجاء كتابة اسم أطول")
     .max(50, "*برجاء كتابة اسم أقصر")
     .required("يجب كتابة اسم المنشأة"),
+
   bio: Yup.string()
     .min(2, "* برجاء كتابة نبذة أطول")
     .max(500, "*برجاء كتابة نبذة أقصر"),
+
   email: Yup.string()
     .email("* برجاء إدخال بريد إلكتروني صحيح")
     .test("valid-email", "* برجاء إدخال بريد إلكتروني حقيقي", (value) => {
       if (!value) return true;
+
       const blocked = [
         "anonymous",
         "anon",
@@ -80,28 +81,35 @@ const validationSchema = Yup.object({
         "null",
         "undefined",
       ];
+
       return !blocked.includes(value.split("@")[0].toLowerCase());
     }),
+
   address: Yup.string()
     .min(5, "* برجاء كتابة موقع صحيح")
     .max(200, "* برجاء كتابة موقع أقصر")
     .required("* العنوان مطلوب"),
+
   phoneNumber: optionalMatch(
     /^(?:0|20|\+20)(?:1[0125][0-9]{8}|[2-9][0-9]{7,8})$/,
     "برجاء إدخال رقم هاتف مصري صحيح",
   ),
+
   facebookURL: optionalMatch(
     /^(?:https?:\/\/)?(?:www\.|m\.)?(?:facebook\.com|fb\.com)\/.+$/i,
     "برجاء إدخال عنوان صفحة فيسبوك صحيحة.",
   ),
+
   instagramURL: optionalMatch(
     /^(?:https?:\/\/)?(?:www\.)?instagram\.com\/[a-zA-Z0-9_.]+\/?(?:\?.*)?$/i,
     "برجاء إدخال عنوان صفحة انستجرام صحيحة.",
   ),
+
   tiktokURL: optionalMatch(
     /^(?:https?:\/\/)?(?:www\.)?tiktok\.com\/.+$/i,
     "برجاء إدخال عنوان صفحة تيك توك صحيحة.",
   ),
+
   whatsappNumber: optionalMatch(
     /^(?:\+?20|0)?1[0125][0-9]{8}$/,
     "برجاء ادخال رقم واتساب مصري صحيح (مثال: 01096890544)",
@@ -117,39 +125,92 @@ const isValidValue = (key, value) => {
   }
 };
 
-const slugify = (v = "") => v.toLocaleLowerCase().trim().replace(/\s+/g, "-");
+const slugify = (value = "") =>
+  value.toLocaleLowerCase().trim().replace(/\s+/g, "-");
 
 const buildWaUrl = (value = "") => {
   let clean = value.replace(/\s+/g, "").replace("+", "");
-  if (clean.startsWith("01")) clean = "20" + clean.substring(1);
-  else if (clean.startsWith("1")) clean = "20" + clean;
+
+  if (clean.startsWith("01")) {
+    clean = "20" + clean.substring(1);
+  } else if (clean.startsWith("1")) {
+    clean = "20" + clean;
+  }
+
   return `https://wa.me/${clean}`;
 };
 
-const waToLocal = (url = "") =>
-  !url || url === "https://wa.me/+2"
-    ? ""
-    : url.replace("https://wa.me/+2", "").replace("https://wa.me/", "");
+const getMenuPdfUrl = (profile) => {
+  const candidates = [
+    profile?.menu_url,
+    profile?.menuUrl,
+    profile?.menuURL,
+    typeof profile?.menu === "string" ? profile.menu : "",
+  ];
 
-const toPreviews = (entries) =>
-  entries.map((e) => ({
-    id: e.id,
-    name: e.file?.name,
-    type: e.file?.type,
-    url: e.url,
-  }));
+  return (
+    candidates.find(
+      (value) => typeof value === "string" && value.trim() !== "",
+    ) || ""
+  );
+};
 
 const extractMessages = (err) => {
   const out = [];
-  const walk = (n) => {
-    if (!n) return;
-    if (typeof n === "string") out.push(n.trim());
-    else if (Array.isArray(n)) n.forEach(walk);
-    else if (typeof n === "object") Object.values(n).forEach(walk);
+
+  const walk = (value) => {
+    if (!value) return;
+
+    if (typeof value === "string") {
+      out.push(value.trim());
+    } else if (Array.isArray(value)) {
+      value.forEach(walk);
+    } else if (typeof value === "object") {
+      Object.values(value).forEach(walk);
+    }
   };
+
   walk(err?.response?.data?.message ?? err?.message);
+
   const unique = [...new Set(out.filter(Boolean))];
+
   return unique.length ? unique : ["حدث خطأ ما"];
+};
+
+const BLANK_VALUES = {
+  name: "",
+  activity: null,
+  bio: "",
+  email: "",
+  address: "",
+  phoneNumber: "",
+  facebookURL: "",
+  instagramURL: "",
+  tiktokURL: "",
+  whatsappNumber: "",
+  logoURL: "",
+  coverURL: "",
+  menuPdfUrl: "",
+};
+
+const BLANK_PROFILE = {
+  name: "",
+  clientName: "",
+  activity: "",
+  userName: "",
+  bio: "",
+  email: "",
+  address: "",
+  menu: null,
+  menuUrl: "",
+  phoneNumber: "",
+  facebookURL: "",
+  instagramURL: "",
+  tiktokURL: "",
+  whatsappNumber: "",
+  whatsappURL: "",
+  logoURL: "",
+  coverURL: "",
 };
 
 const selectStyles = {
@@ -164,7 +225,12 @@ const selectStyles = {
     cursor: "pointer",
     "&:hover": { borderColor: "#a53860" },
   }),
-  placeholder: (base) => ({ ...base, color: "#94A3B8" }),
+
+  placeholder: (base) => ({
+    ...base,
+    color: "#94A3B8",
+  }),
+
   option: (base, state) => ({
     ...base,
     cursor: "pointer",
@@ -176,10 +242,28 @@ const selectStyles = {
         ? "rgba(165,56,96,0.08)"
         : "#fff",
   }),
-  menu: (base) => ({ ...base, borderRadius: 12, overflow: "hidden", zIndex: 30 }),
+
+  menu: (base) => ({
+    ...base,
+    borderRadius: 12,
+    overflow: "hidden",
+    zIndex: 30,
+  }),
 };
 
-function Section({ icon: Icon, title, subtitle, open, onToggle, errorCount, children }) {
+/* -------------------------------------------------------------------------- */
+/*                              REUSABLE SECTIONS                             */
+/* -------------------------------------------------------------------------- */
+
+function Section({
+  icon: Icon,
+  title,
+  subtitle,
+  open,
+  onToggle,
+  errorCount,
+  children,
+}) {
   return (
     <section className="w-full bg-white rounded-3xl border border-[#E2E8F0] shadow-xl shadow-[#a53860]/5 overflow-hidden transition-colors duration-300 hover:border-[#a53860]/40">
       <button
@@ -192,31 +276,45 @@ function Section({ icon: Icon, title, subtitle, open, onToggle, errorCount, chil
           <span className="relative w-11 h-11 shrink-0 rounded-2xl bg-[#a53860]/10 text-[#a53860] flex items-center justify-center">
             <Icon size={22} />
           </span>
+
           <div className="min-w-0">
-            <h2 className="font-extrabold text-base md:text-lg text-[#1E293B]">{title}</h2>
+            <h2 className="font-extrabold text-base md:text-lg text-[#1E293B]">
+              {title}
+            </h2>
+
             {subtitle && (
-              <p className="text-xs text-[#94A3B8] font-medium mt-0.5">{subtitle}</p>
+              <p className="text-xs text-[#94A3B8] font-medium mt-0.5">
+                {subtitle}
+              </p>
             )}
           </div>
         </div>
+
         <div className="flex items-center gap-x-3 shrink-0">
           {errorCount > 0 && (
             <span className="text-xs font-bold bg-red-50 text-red-600 border border-red-200 px-2.5 py-1 rounded-full">
               {errorCount} {errorCount === 1 ? "خطأ" : "أخطاء"}
             </span>
           )}
+
           <HiChevronDown
-            className={`text-2xl text-[#64748B] transition-transform duration-300 ${open ? "rotate-180" : ""}`}
+            className={`text-2xl text-[#64748B] transition-transform duration-300 ${
+              open ? "rotate-180" : ""
+            }`}
           />
         </div>
       </button>
 
       <div
         aria-hidden={!open}
-        className={`grid transition-all duration-300 ease-in-out ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+        className={`grid transition-all duration-300 ease-in-out ${
+          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        }`}
       >
         <div className="overflow-hidden">
-          <div className="p-5 md:p-6 border-t border-[#E2E8F0]">{children}</div>
+          <div className="p-5 md:p-6 border-t border-[#E2E8F0]">
+            {children}
+          </div>
         </div>
       </div>
     </section>
@@ -240,8 +338,10 @@ function TextField({
 }) {
   const showError = Boolean(error && touched);
   const Tag = multiline ? "textarea" : "input";
+
   const base =
     "w-full bg-[#F8FAFC] border text-[#1E293B] text-sm md:text-base font-medium rounded-xl py-3.5 placeholder:text-[#94A3B8] focus:outline-none focus:bg-white focus:ring-4 transition-all duration-300";
+
   const state = showError
     ? "border-red-400 focus:border-red-500 focus:ring-red-500/10"
     : "border-[#CBD5E1] focus:border-[#a53860] focus:ring-[#a53860]/10";
@@ -249,45 +349,63 @@ function TextField({
   return (
     <div className="w-full" data-error={showError ? "true" : undefined}>
       <div className="flex items-center justify-between mb-2 min-h-5">
-        <label htmlFor={id} className="block text-sm font-bold text-[#475569] mr-1">
+        <label
+          htmlFor={id}
+          className="block text-sm font-bold text-[#475569] mr-1"
+        >
           {label}
           {required && <span className="text-red-500 mr-1">*</span>}
         </label>
+
         <div className="flex items-center gap-x-3">
           {maxLength && (
             <span
-              className={`text-xs font-bold ${value.length > maxLength ? "text-red-500" : "text-slate-400"}`}
+              className={`text-xs font-bold ${
+                value.length > maxLength ? "text-red-500" : "text-slate-400"
+              }`}
             >
               {value.length} / {maxLength}
             </span>
           )}
+
           {action}
         </div>
       </div>
+
       <div className="relative">
         {Icon && (
           <Icon
             size={18}
-            className={`absolute right-4 text-slate-400 pointer-events-none ${multiline ? "top-4" : "top-1/2 -translate-y-1/2"}`}
+            className={`absolute right-4 text-slate-400 pointer-events-none ${
+              multiline ? "top-4" : "top-1/2 -translate-y-1/2"
+            }`}
           />
         )}
+
         <Tag
           id={id}
           name={id}
           value={value}
           rows={multiline ? 4 : undefined}
           aria-invalid={showError}
-          className={`${base} ${state} ${Icon ? "pr-12 pl-4" : "px-4"} ${multiline ? "resize-none leading-relaxed" : ""} ${className}`}
+          className={`${base} ${state} ${Icon ? "pr-12 pl-4" : "px-4"} ${
+            multiline ? "resize-none leading-relaxed" : ""
+          } ${className}`}
           {...rest}
         />
       </div>
+
       {showError ? (
         <p className="flex items-center gap-x-1 text-red-500 text-xs font-bold mt-1.5 mr-1">
           <MdErrorOutline size={14} />
           {error}
         </p>
       ) : (
-        hint && <p className="text-xs text-[#94A3B8] font-medium mt-1.5 mr-1">{hint}</p>
+        hint && (
+          <p className="text-xs text-[#94A3B8] font-medium mt-1.5 mr-1">
+            {hint}
+          </p>
+        )
       )}
     </div>
   );
@@ -295,21 +413,24 @@ function TextField({
 
 function ImageUploadCard({ label, hint, url, onPick, onRemove, variant }) {
   const inputRef = useRef(null);
-  const [err, setErr] = useState("");
+  const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
   const isCover = variant === "cover";
 
   const handleFile = (file) => {
     if (!file) return;
-    if (!IMAGE_TYPES.includes(file.type)) {
-      setErr("صيغة الملف غير مدعومة (JPG أو PNG فقط)");
+
+    if (!["image/png", "image/jpeg", "image/jpg"].includes(file.type)) {
+      setError("صيغة الملف غير مدعومة (JPG أو PNG فقط)");
       return;
     }
-    if (file.size > MAX_IMAGE) {
-      setErr("الحد الأقصى لحجم الصورة هو 10 ميجابايت");
+
+    if (file.size > 10 * 1024 * 1024) {
+      setError("الحد الأقصى لحجم الصورة هو 10 ميجابايت");
       return;
     }
-    setErr("");
+
+    setError("");
     onPick(file);
   };
 
@@ -317,16 +438,17 @@ function ImageUploadCard({ label, hint, url, onPick, onRemove, variant }) {
     <div className="w-full">
       <div className="flex items-center justify-between mb-2 min-h-5">
         <span className="text-sm font-bold text-[#475569] mr-1">{label}</span>
+
         {url && (
           <button
             type="button"
             onClick={() => {
-              setErr("");
+              setError("");
               onRemove();
             }}
             className="flex justify-center items-center font-semibold gap-x-2 cursor-pointer bg-[#fa518f] hover:bg-[#fa518f]/75 text-white px-3 py-2 rounded-xl text-xs"
           >
-            ازالة
+            إزالة
             <RiDeleteBin5Fill />
           </button>
         )}
@@ -363,8 +485,11 @@ function ImageUploadCard({ label, hint, url, onPick, onRemove, variant }) {
             <img
               src={url}
               alt={label}
-              className={`w-full h-full ${isCover ? "object-cover" : "object-contain p-3"}`}
+              className={`w-full h-full ${
+                isCover ? "object-cover" : "object-contain p-3"
+              }`}
             />
+
             <div className="absolute inset-0 bg-[#1E293B]/55 opacity-0 group-hover/img:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center gap-y-1 text-white">
               <MdPhotoCamera size={26} />
               <span className="text-sm font-bold">تغيير الصورة</span>
@@ -373,11 +498,13 @@ function ImageUploadCard({ label, hint, url, onPick, onRemove, variant }) {
         ) : (
           <div className="flex flex-col items-center text-center px-4">
             <div className="p-4 rounded-xl bg-[#F1F5F9] border border-[#E2E8F0] mb-3 group-hover/img:scale-110 transition-transform">
-              <ImFilePicture className="text-2xl text-[#64748B] group-hover/img:text-[#a53860] transition-colors" />
+              <MdImage className="text-2xl text-[#64748B] group-hover/img:text-[#a53860] transition-colors" />
             </div>
+
             <p className="text-[#334155] font-bold text-sm group-hover/img:text-[#a53860] transition-colors">
               اضغط أو اسحب الصورة هنا
             </p>
+
             <p className="text-xs text-[#94A3B8] mt-1 font-medium">{hint}</p>
           </div>
         )}
@@ -386,7 +513,7 @@ function ImageUploadCard({ label, hint, url, onPick, onRemove, variant }) {
       <input
         ref={inputRef}
         type="file"
-        accept="image/png, image/jpeg, image/jpg"
+        accept="image/png,image/jpeg,image/jpg"
         className="hidden"
         onChange={(e) => {
           handleFile(e.target.files?.[0]);
@@ -394,15 +521,19 @@ function ImageUploadCard({ label, hint, url, onPick, onRemove, variant }) {
         }}
       />
 
-      {err && (
+      {error && (
         <p className="flex items-center gap-x-1 text-red-500 text-xs font-bold mt-1.5 mr-1">
           <MdErrorOutline size={14} />
-          {err}
+          {error}
         </p>
       )}
     </div>
   );
 }
+
+/* -------------------------------------------------------------------------- */
+/*                            USER INFORMATION FORM                          */
+/* -------------------------------------------------------------------------- */
 
 export default function UserInformation() {
   const dispatch = useDispatch();
@@ -441,6 +572,13 @@ export default function UserInformation() {
   } = useUserOptions();
 
   const [selectedUser, setSelectedUser] = useState(null);
+
+  // Raw File objects live OUTSIDE Formik. Formik is only used for text values,
+  // so a re-initialization can never wipe the selected files.
+  const [logoFile, setLogoFile] = useState(null);
+  const [coverFile, setCoverFile] = useState(null);
+  const [menuFile, setMenuFile] = useState(null);
+
   const [openSections, setOpenSections] = useState({
     media: true,
     personal: true,
@@ -449,44 +587,62 @@ export default function UserInformation() {
   });
 
   const userOptions = useMemo(
-    () => users?.map((u) => ({ value: u?.id, label: `${u?.name} - ${u?.phone}` })) || [],
+    () =>
+      users?.map((user) => ({
+        value: user?.id,
+        label: `${user?.name} - ${user?.phone}`,
+      })) || [],
     [users],
   );
 
   const options = useMemo(
-    () => categories?.map((c) => ({ value: c?.id, label: c?.name })) || [],
+    () =>
+      categories?.map((category) => ({
+        value: category?.id,
+        label: category?.name,
+      })) || [],
     [categories],
   );
-  useEffect(()=>{
-console.log(profile)
-  }, [profile])
 
-  const initialValues = useMemo(
-    () => ({
-      name: profile?.name || "",
-      activity: profile?.activity || null,
-      bio: profile?.bio || "",
-      email: profile?.email || "",
-      address: profile?.address || "",
-      phoneNumber: profile?.phoneNumber || "",
-      facebookURL: profile?.facebookURL || "",
-      instagramURL: profile?.instagramURL || "",
-      tiktokURL: profile?.tiktokURL || "",
-      whatsappNumber: profile?.whatsappNumber || "",
-      logoURL: profile?.logoURL || "",
-      coverURL: profile?.coverURL || "",
-      logoImageFile: null,
-      coverImageFile: null,
-      menuEntries: profile?.menuFiles || [],
-    }),
-    [profile]
-  );
+  // Computed once, from whatever the context/session already holds on mount.
+  const [initialValues] = useState(() => ({
+    name: profile?.name || "",
+    activity: profile?.activity || null,
+    bio: profile?.bio || "",
+    email: profile?.email || "",
+    address: profile?.address || "",
+    phoneNumber: profile?.phoneNumber || "",
+    facebookURL: profile?.facebookURL || "",
+    instagramURL: profile?.instagramURL || "",
+    tiktokURL: profile?.tiktokURL || "",
+    whatsappNumber: profile?.whatsappNumber || "",
+    logoURL: profile?.logoURL || "",
+    coverURL: profile?.coverURL || "",
+    menuPdfUrl: getMenuPdfUrl(profile),
+  }));
+
+  const formik = useFormik({
+    initialValues,
+    // IMPORTANT: must stay false. `profile` changes on every keystroke
+    // (setProfile), and reinitializing would reset the form each time.
+    enableReinitialize: false,
+    validationSchema,
+    onSubmit: submitProfilePage,
+  });
+
+  const v = formik.values;
+  const saving = Boolean(loadingProfile || formik.isSubmitting);
 
   async function submitProfilePage(values) {
     try {
       const profileData = new FormData();
+
       profileData.append("name", values.name);
-      if (values.activity?.value) profileData.append("activity_id", values.activity.value);
+
+      if (values.activity?.value) {
+        profileData.append("activity_id", values.activity.value);
+      }
+
       profileData.append("about_us", values.bio);
       profileData.append("email", values.email);
       profileData.append("address", values.address);
@@ -496,46 +652,63 @@ console.log(profile)
       profileData.append("tiktok", values.tiktokURL);
       profileData.append("whatsapp", values.whatsappNumber);
 
-      if (values.logoImageFile instanceof File) {
-        profileData.append("logo", values.logoImageFile);
-      }
-      if (values.coverImageFile instanceof File) {
-        profileData.append("cover", values.coverImageFile);
+      if (logoFile instanceof File) {
+        profileData.append("logo", logoFile);
       }
 
-      values.menuEntries.forEach((entry) => {
-        if (entry.file instanceof File) {
-          profileData.append(MENU_FIELD, entry.file);
-        }
-      });
+      if (coverFile instanceof File) {
+        profileData.append("cover", coverFile);
+      }
+
+      if (menuFile instanceof File) {
+        profileData.append(MENU_FIELD, menuFile);
+      }
+
+      // Debug: uncomment to inspect what is really being sent.
+      // for (const [k, val] of profileData.entries()) console.log(k, val);
 
       const response = await dispatch(createProfile(profileData)).unwrap();
 
       if (response) {
-        const url = `https://linkaty.online/${response?.slug}`;
-        setQrValue(url);
-        setProfile((prev) => ({ ...prev, qrValue: url }));
+        const qrUrl = `https://linkaty.online/${response?.slug}`;
+        const returnedMenuUrl = getMenuPdfUrl(response);
+
+        setQrValue(qrUrl);
+
+        setProfile((prev) => ({
+          ...prev,
+          qrValue: qrUrl,
+          ...(returnedMenuUrl
+            ? {
+                menuUrl: returnedMenuUrl,
+                menu: returnedMenuUrl,
+              }
+            : {}),
+        }));
+
+        if (returnedMenuUrl) {
+          setQrProfile((prev) => ({
+            ...prev,
+            menuUrl: returnedMenuUrl,
+            menu: returnedMenuUrl,
+          }));
+        }
+
         notify(response?.message || "تم إنشاء الصفحة بنجاح", "success");
+
         navigate("/home");
       }
     } catch (err) {
-      extractMessages(err).forEach((m) => notify(m, "error"));
+      extractMessages(err).forEach((message) => notify(message, "error"));
     }
   }
 
-  const formik = useFormik({
-    initialValues,
-    enableReinitialize: true,
-    validationSchema,
-    onSubmit: submitProfilePage,
-  });
-
-  const v = formik.values;
-  const saving = Boolean(loadingProfile || formik.isSubmitting);
-
   useEffect(() => {
     dispatch(fetchCategories());
-    if (role === "admin") dispatch(fetchUsers());
+
+    if (role === "admin") {
+      dispatch(fetchUsers());
+    }
   }, [dispatch, role]);
 
   useEffect(() => {
@@ -549,12 +722,13 @@ console.log(profile)
   useEffect(() => {
     setHasErrors(Object.keys(formik.errors).length > 0);
     setErrors(formik.errors);
-  }, [formik.errors]);
+  }, [formik.errors, setErrors, setHasErrors]);
 
   useEffect(() => {
     setResetForm(() => formik.resetForm);
+
     return () => setResetForm(null);
-  }, [setResetForm]);
+  }, [setResetForm, formik.resetForm]);
 
   const contextSetters = {
     name: setName,
@@ -566,39 +740,69 @@ console.log(profile)
     instagramURL: setInstagramURL,
     tiktokURL: setTiktokURL,
   };
+
   const PUSH_ALWAYS = ["name", "email", "address"];
 
   const handleText = (key) => (e) => {
     const value = e.target.value;
+
     formik.setFieldValue(key, value);
     contextSetters[key]?.(value);
 
-    const patch = { [key]: value, ...(key === "name" ? { userName: slugify(value) } : {}) };
-    setProfile((prev) => ({ ...prev, ...patch }));
+    const patch = {
+      [key]: value,
+      ...(key === "name" ? { userName: slugify(value) } : {}),
+    };
 
-    const ok = PUSH_ALWAYS.includes(key) || isValidValue(key, value);
-    setQrProfile((prev) => ({ ...prev, ...(ok ? patch : { [key]: "" }) }));
+    setProfile((prev) => ({
+      ...prev,
+      ...patch,
+    }));
+
+    const valid = PUSH_ALWAYS.includes(key) || isValidValue(key, value);
+
+    setQrProfile((prev) => ({
+      ...prev,
+      ...(valid ? patch : { [key]: "" }),
+    }));
   };
 
   const applyWhatsapp = (value) => {
     formik.setFieldValue("whatsappNumber", value);
     setWhatsappNumber(value);
+
     const url = value.trim() ? buildWaUrl(value) : "";
+
     setWhatsappURL(url);
-    setProfile((prev) => ({ ...prev, whatsappNumber: value, whatsappURL: url }));
-    const ok = !value || isValidValue("whatsappNumber", value);
+
+    setProfile((prev) => ({
+      ...prev,
+      whatsappNumber: value,
+      whatsappURL: url,
+    }));
+
+    const valid = !value || isValidValue("whatsappNumber", value);
+
     setQrProfile((prev) => ({
       ...prev,
-      whatsappNumber: ok ? value : "",
-      whatsappURL: ok ? url : "",
+      whatsappNumber: valid ? value : "",
+      whatsappURL: valid ? url : "",
     }));
   };
 
   const handleActivity = (option) => {
     formik.setFieldValue("activity", option);
     setActivity(option);
-    setProfile((prev) => ({ ...prev, activity: option }));
-    setQrProfile((prev) => ({ ...prev, activity: option }));
+
+    setProfile((prev) => ({
+      ...prev,
+      activity: option,
+    }));
+
+    setQrProfile((prev) => ({
+      ...prev,
+      activity: option,
+    }));
   };
 
   const handleClient = (option) => {
@@ -607,95 +811,153 @@ console.log(profile)
       setClientName("");
       return;
     }
-    const user = users?.find((u) => u?.id === option.value);
+
+    const user = users?.find((item) => item?.id === option.value);
+
     setSelectedUser(user || null);
     setClientName(user?.name || "");
-    setProfile((prev) => ({ ...prev, clientName: user?.name }));
-    setQrProfile((prev) => ({ ...prev, clientName: user?.name }));
+
+    setProfile((prev) => ({
+      ...prev,
+      clientName: user?.name,
+    }));
+
+    setQrProfile((prev) => ({
+      ...prev,
+      clientName: user?.name,
+    }));
   };
 
   const pickImage = (kind) => (file) => {
     const isLogo = kind === "logo";
-    const fileKey = isLogo ? "logoImageFile" : "coverImageFile";
     const urlKey = isLogo ? "logoURL" : "coverURL";
-    const old = v[urlKey];
-    if (old?.startsWith("blob:")) URL.revokeObjectURL(old);
+    const oldUrl = v[urlKey];
+
+    if (oldUrl?.startsWith("blob:")) {
+      URL.revokeObjectURL(oldUrl);
+    }
+
     const url = URL.createObjectURL(file);
 
-    formik.setFieldValue(fileKey, file);
+    // Keep the real File in state, not in Formik.
+    if (isLogo) setLogoFile(file);
+    else setCoverFile(file);
+
     formik.setFieldValue(urlKey, url);
+
     (isLogo ? setLogoURL : setCoverURL)(url);
-    setProfile((prev) => ({ ...prev, [urlKey]: url }));
-    setQrProfile((prev) => ({ ...prev, [urlKey]: url }));
+
+    setProfile((prev) => ({
+      ...prev,
+      [urlKey]: url,
+    }));
+
+    setQrProfile((prev) => ({
+      ...prev,
+      [urlKey]: url,
+    }));
   };
 
   const removeImage = (kind) => () => {
     const isLogo = kind === "logo";
-    const fileKey = isLogo ? "logoImageFile" : "coverImageFile";
     const urlKey = isLogo ? "logoURL" : "coverURL";
-    const old = v[urlKey];
-    if (old?.startsWith("blob:")) URL.revokeObjectURL(old);
+    const oldUrl = v[urlKey];
 
-    formik.setFieldValue(fileKey, null);
+    if (oldUrl?.startsWith("blob:")) {
+      URL.revokeObjectURL(oldUrl);
+    }
+
+    if (isLogo) setLogoFile(null);
+    else setCoverFile(null);
+
     formik.setFieldValue(urlKey, "");
+
     (isLogo ? setLogoURL : setCoverURL)("");
-    setProfile((prev) => ({ ...prev, [urlKey]: "" }));
-    setQrProfile((prev) => ({ ...prev, [urlKey]: "" }));
+
+    setProfile((prev) => ({
+      ...prev,
+      [urlKey]: "",
+    }));
+
+    setQrProfile((prev) => ({
+      ...prev,
+      [urlKey]: "",
+    }));
   };
 
-  const handleMenuChange = (entries) => {
-    formik.setFieldValue("menuEntries", entries);
-    const previews = toPreviews(entries);
-    setMenuPreviewUrl(previews);
-    setProfile((prev) => ({ ...prev, menu: previews }));
-    setQrProfile((prev) => ({ ...prev, menu: previews }));
+  // Selecting a new PDF replaces the current PDF in the form.
+  const handleMenuChange = (file) => {
+    setMenuFile(file || null);
+
+    if (file) {
+      formik.setFieldValue("menuPdfUrl", "");
+    }
+
+    // Keep compatibility with the existing context API.
+    setMenuPreviewUrl([]);
+
+    setMenu(file || null);
+
+    setProfile((prev) => ({
+      ...prev,
+      menuUrl: file ? "" : prev?.menuUrl || "",
+      menu: file || prev?.menu || null,
+    }));
+
+    setQrProfile((prev) => ({
+      ...prev,
+      menuUrl: file ? "" : prev?.menuUrl || "",
+      menu: file || prev?.menu || null,
+    }));
   };
 
-  const handleCancel = async () => {
-    [v.logoURL, v.coverURL].forEach((u) => u?.startsWith("blob:") && URL.revokeObjectURL(u));
-    v.menuEntries.forEach((e) => e.url?.startsWith("blob:") && URL.revokeObjectURL(e.url));
+  const removeMenuPdf = () => {
+    setMenuFile(null);
+    formik.setFieldValue("menuPdfUrl", "");
+
+    setMenuPreviewUrl([]);
+    setMenu(null);
+
+    setProfile((prev) => ({
+      ...prev,
+      menuUrl: "",
+      menu_url: "",
+      menuURL: "",
+      menu: null,
+    }));
+
+    setQrProfile((prev) => ({
+      ...prev,
+      menuUrl: "",
+      menu_url: "",
+      menuURL: "",
+      menu: null,
+    }));
+  };
+
+  const handleCancel = () => {
+    [v.logoURL, v.coverURL].forEach((url) => {
+      if (url?.startsWith("blob:")) {
+        URL.revokeObjectURL(url);
+      }
+    });
 
     sessionStorage.removeItem("profileCreated");
     sessionStorage.removeItem("QR Profile");
-    formik.resetForm();
+
+    // Reset to blank values (not the stale initial ones).
+    formik.resetForm({ values: BLANK_VALUES });
+
+    setLogoFile(null);
+    setCoverFile(null);
+    setMenuFile(null);
+
     setHasErrors(false);
     setErrors({});
-    setProfile({
-      name: "",
-      clientName: "",
-      activity: "",
-      userName: "",
-      bio: "",
-      email: "",
-      address: "",
-      menu: null,
-      phoneNumber: "",
-      facebookURL: "",
-      instagramURL: "",
-      tiktokURL: "",
-      whatsappNumber: "",
-      whatsappURL: "",
-      logoURL: "",
-      coverURL: "",
-    });
-    setQrProfile({
-      name: "",
-      clientName: "",
-      activity: "",
-      userName: "",
-      bio: "",
-      email: "",
-      address: "",
-      menu: null,
-      phoneNumber: "",
-      facebookURL: "",
-      instagramURL: "",
-      tiktokURL: "",
-      whatsappNumber: "",
-      whatsappURL: "",
-      logoURL: "",
-      coverURL: "",
-    });
+
+    setProfile({ ...BLANK_PROFILE });
+    setQrProfile({ ...BLANK_PROFILE });
+
     setName("");
     setClientName("");
     setActivity("");
@@ -703,43 +965,71 @@ console.log(profile)
     setEmail("");
     setAddress("");
     setMenu(null);
+    setMenuPreviewUrl([]);
     setPhoneNumber("");
     setFacebookURL("");
     setInstagramURL("");
     setTiktokURL("");
     setWhatsappNumber("");
     setWhatsappURL("");
+    setLogoURL("");
+    setCoverURL("");
     setQrValue("");
+    setSelectedUser(null);
   };
 
   const handleSave = async () => {
-    const errs = await formik.validateForm();
+    const errors = await formik.validateForm();
+
     formik.setTouched(
-      Object.keys(formik.values).reduce((acc, k) => ({ ...acc, [k]: true }), {}),
+      Object.keys(formik.values).reduce(
+        (acc, key) => ({
+          ...acc,
+          [key]: true,
+        }),
+        {},
+      ),
       false,
     );
-    if (Object.keys(errs).length) {
+
+    if (Object.keys(errors).length) {
       setOpenSections((prev) => {
         const next = { ...prev };
+
         Object.entries(SECTION_FIELDS).forEach(([section, fields]) => {
-          if (fields.some((f) => errs[f])) next[section] = true;
+          if (fields.some((field) => errors[field])) {
+            next[section] = true;
+          }
         });
+
         return next;
       });
+
       notify("برجاء مراجعة الحقول المطلوبة", "error");
+
       setTimeout(() => {
-        document
-          .querySelector('[data-error="true"]')
-          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+        document.querySelector('[data-error="true"]')?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
       }, 200);
+
       return;
     }
+
     await formik.submitForm();
   };
 
-  const toggleSection = (key) => setOpenSections((p) => ({ ...p, [key]: !p[key] }));
+  const toggleSection = (key) =>
+    setOpenSections((prev) => ({
+      ...prev,
+      [key]: !prev[key],
+    }));
+
   const errorCount = (section) =>
-    SECTION_FIELDS[section].filter((k) => formik.errors[k] && formik.touched[k]).length;
+    SECTION_FIELDS[section].filter(
+      (key) => formik.errors[key] && formik.touched[key],
+    ).length;
 
   const fieldProps = (key) => ({
     id: key,
@@ -751,9 +1041,24 @@ console.log(profile)
   });
 
   const socials = [
-    { key: "facebookURL", label: "صفحة فيسبوك", icon: FaFacebook, placeholder: "https://facebook.com/username" },
-    { key: "instagramURL", label: "صفحة انستجرام", icon: FaInstagram, placeholder: "https://instagram.com/username" },
-    { key: "tiktokURL", label: "صفحة تيك توك", icon: FaTiktok, placeholder: "https://tiktok.com/@username" },
+    {
+      key: "facebookURL",
+      label: "صفحة فيسبوك",
+      icon: FaFacebook,
+      placeholder: "https://facebook.com/username",
+    },
+    {
+      key: "instagramURL",
+      label: "صفحة انستجرام",
+      icon: FaInstagram,
+      placeholder: "https://instagram.com/username",
+    },
+    {
+      key: "tiktokURL",
+      label: "صفحة تيك توك",
+      icon: FaTiktok,
+      placeholder: "https://tiktok.com/@username",
+    },
   ];
 
   return (
@@ -766,7 +1071,7 @@ console.log(profile)
         }}
         className="w-full max-w-3xl mx-auto flex flex-col gap-y-6"
       >
-
+        {/* Profile images */}
 
         <Section
           icon={MdImage}
@@ -787,6 +1092,7 @@ console.log(profile)
                 onRemove={removeImage("logo")}
               />
             </div>
+
             <div className="w-full md:w-1/2">
               <ImageUploadCard
                 label="صورة الغلاف"
@@ -799,6 +1105,8 @@ console.log(profile)
             </div>
           </div>
         </Section>
+
+        {/* Basic information */}
 
         <Section
           icon={MdStorefront}
@@ -823,10 +1131,15 @@ console.log(profile)
                   <MdPerson size={16} className="text-slate-400" />
                   اسم العميل
                 </label>
+
                 <Select
                   options={userOptions}
                   styles={selectStyles}
-                  value={userOptions.find((o) => o.value === selectedUser?.id) || null}
+                  value={
+                    userOptions.find(
+                      (option) => option.value === selectedUser?.id,
+                    ) || null
+                  }
                   placeholder="برجاء اختيار اسم العميل"
                   noOptionsMessage={() => "لا توجد نتائج"}
                   isClearable
@@ -835,11 +1148,19 @@ console.log(profile)
               </div>
             )}
 
-            <div className="w-full" data-error={formik.errors.activity && formik.touched.activity ? "true" : undefined}>
+            <div
+              className="w-full"
+              data-error={
+                formik.errors.activity && formik.touched.activity
+                  ? "true"
+                  : undefined
+              }
+            >
               <label className="flex items-center gap-x-2 text-sm font-bold text-[#475569] mb-2 mr-1">
                 <MdCategory size={16} className="text-slate-400" />
                 نوع المنشأة
               </label>
+
               <Select
                 inputId="activity"
                 options={options}
@@ -861,6 +1182,7 @@ console.log(profile)
                 className="text-left"
                 placeholder="01012345678"
               />
+
               <TextField
                 {...fieldProps("email")}
                 label="البريد الإلكتروني"
@@ -890,29 +1212,31 @@ console.log(profile)
           </div>
         </Section>
 
+        {/* PDF-only menu */}
+
         <Section
           icon={MdRestaurantMenu}
           title="قائمة الطعام"
-          subtitle="ارفع صور أو ملفات PDF لقائمتك"
+          subtitle="ارفع ملف PDF واحد لقائمة الطعام"
           open={openSections.menu}
           onToggle={() => toggleSection("menu")}
           errorCount={errorCount("menu")}
         >
-          <div data-error={formik.errors.menuEntries && formik.touched.menuEntries ? "true" : undefined}>
-            <MenuUploader entries={v.menuEntries} onChange={handleMenuChange} />
-            {formik.errors.menuEntries && formik.touched.menuEntries && (
-              <p className="flex items-center gap-x-1 text-red-500 text-xs font-bold mt-1.5 mr-1">
-                <MdErrorOutline size={14} />
-                {formik.errors.menuEntries}
-              </p>
-            )}
-          </div>
+          <MenuUploader
+            url={v.menuPdfUrl}
+            file={menuFile}
+            onChange={handleMenuChange}
+            onRemove={removeMenuPdf}
+            maxSize={MAX_MENU_PDF_SIZE}
+          />
         </Section>
+
+        {/* Social media */}
 
         <Section
           icon={MdShare}
           title="حسابات التواصل الاجتماعي"
-          subtitle="وسائل الوصول لمنشأتك "
+          subtitle="وسائل الوصول لمنشأتك"
           open={openSections.social}
           onToggle={() => toggleSection("social")}
           errorCount={errorCount("social")}
@@ -961,20 +1285,22 @@ console.log(profile)
           </div>
         </Section>
 
+        {/* Form actions */}
+
         <div className="sticky bottom-4 z-20">
           <div className="w-full flex flex-wrap items-center justify-between gap-3 bg-white/90 backdrop-blur border border-[#E2E8F0] rounded-2xl shadow-2xl shadow-[#a53860]/10 px-4 py-3">
-            
-
-           <div className="w-full flex justify-between items-center">
-              
-               
+            <div className="w-full flex justify-between items-center">
               <button
                 type="submit"
                 disabled={saving}
-                className={`w-[60%] lg:w-[25%] flex justify-center items-center gap-x-3 ${qrProfile.name.length === 0 ? "bg-[#fa518f]/75 cursor-not-allowed" : "bg-[#fa518f] hover:bg-[#fa518f]/75"} bg-[length:200%_auto] hover:bg-right transition-all duration-500 px-4 py-3 text-white rounded-xl shadow-lg shadow-[#4c956c]/20 font-bold tracking-wide active:scale-95`}
+                className={`w-[60%] lg:w-[25%] flex justify-center items-center gap-x-3 ${
+                  (qrProfile?.name || "").length === 0
+                    ? "bg-[#fa518f]/75 cursor-not-allowed"
+                    : "bg-[#fa518f] hover:bg-[#fa518f]/75"
+                } bg-[length:200%_auto] hover:bg-right transition-all duration-500 px-4 py-3 text-white rounded-xl shadow-lg shadow-[#4c956c]/20 font-bold tracking-wide active:scale-95`}
               >
                 {saving ? (
-                  <span className="loader"></span>
+                  <span className="loader" />
                 ) : (
                   <>
                     إنشاء الصفحة
@@ -983,16 +1309,15 @@ console.log(profile)
                 )}
               </button>
 
-               <button
-                  type="button"
-                  onClick={handleCancel}
-                  disabled={saving}
-                  className="w-[35%] lg:w-[20%] flex justify-center items-center gap-x-3 bg-gray-600 hover:bg-gray-600/75 bg-[length:200%_auto] hover:bg-right transition-all duration-500 px-4 py-3 text-white rounded-xl shadow-lg shadow-[#4c956c]/20 font-bold tracking-wide active:scale-95"
-                >
-                  <MdUndo size={18} />
-                  إلغاء
-                </button>
-              
+              <button
+                type="button"
+                onClick={handleCancel}
+                disabled={saving}
+                className="w-[35%] lg:w-[20%] flex justify-center items-center gap-x-3 bg-gray-600 hover:bg-gray-600/75 bg-[length:200%_auto] hover:bg-right transition-all duration-500 px-4 py-3 text-white rounded-xl shadow-lg shadow-[#4c956c]/20 font-bold tracking-wide active:scale-95"
+              >
+                <MdUndo size={18} />
+                إلغاء
+              </button>
             </div>
           </div>
         </div>

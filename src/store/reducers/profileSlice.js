@@ -63,6 +63,24 @@ export const fetchProfileById = createAsyncThunk(
     }
 )
 
+export const fetchGeneralProfileById = createAsyncThunk(
+    "profile/fetchGeneralProfileById",
+    async (slug, {rejectWithValue, getState})=>{
+        try{
+            const token = getState().auth.token;
+            const config = {
+                headers:{
+                    Authorization :`Bearer ${token}`,
+                }
+            }
+            const response = await api.get(`/api/profiles/show/${slug}`, config)
+            return response.data
+        }catch(error){
+            return rejectWithValue (error.response?.data || error.message)
+        }
+    }
+)
+
 export const createProfile = createAsyncThunk(
     "/profile/createProfile",
     async (profileData,{rejectWithValue, getState})=>{
@@ -158,6 +176,18 @@ extraReducers: (builder) =>{
         state.profile = action?.payload?.data
     })
     .addCase(fetchProfileById.rejected, (state, action)=>{
+        state.loading = false
+        state.error = action.payload
+    })
+    .addCase(fetchGeneralProfileById.pending, (state)=>{
+        state.loading = true;
+        state.error = null
+    })
+    .addCase(fetchGeneralProfileById.fulfilled, (state, action)=>{
+        state.loading = false
+        state.profile = action?.payload?.data
+    })
+    .addCase(fetchGeneralProfileById.rejected, (state, action)=>{
         state.loading = false
         state.error = action.payload
     })
