@@ -8,8 +8,31 @@ import { MdKeyboardDoubleArrowLeft, MdImageNotSupported } from "react-icons/md";
 import { FaUserLarge } from "react-icons/fa6";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchGeneralProfileById, fetchProfileById } from "../store/reducers/profileSlice.js";
-import { HomeIcon, Mail, SearchX, MenuSquare, ExternalLink } from "lucide-react";
+import { HomeIcon, Mail, SearchX, FileText, ExternalLink } from "lucide-react";
 import { fetchCategories } from "../store/reducers/categorySlice.js";
+
+// Accepts a string, an object ({ url | path }), or an array of those,
+// and returns a single PDF URL (or an empty string).
+const getMenuUrl = (...sources) => {
+  for (const source of sources) {
+    const item = Array.isArray(source) ? source[0] : source;
+    const url =
+      typeof item === "string" ? item : item?.url || item?.path || "";
+
+    if (typeof url === "string" && url.trim()) return url;
+  }
+
+  return "";
+};
+
+const getMenuFileName = (url = "") => {
+  try {
+    const name = decodeURIComponent(url.split("?")[0].split("/").pop() || "");
+    return name || "menu.pdf";
+  } catch {
+    return "menu.pdf";
+  }
+};
 
 function ProfileNotFound({ slug }) {
   return (
@@ -56,47 +79,46 @@ function ProfileNotFound({ slug }) {
 export default function Profile() {
   const [profileNoToken, setProfileNoToken] = useState(null);
   const [fetchStatus, setFetchStatus] = useState("loading");
-  const [menuPage, setMenuPage] = useState(1);
-  const ITEMS_PER_PAGE = 4;
 
   const token = useSelector((state) => state?.auth?.token);
   const profile = useSelector((state) => state?.profile?.profile);
   const backendLoading = useSelector((state) => state?.profile?.loading);
   const { slug } = useParams();
   const dispatch = useDispatch();
-  const categories = useSelector((state)=> state?.category?.categories);
+  const categories = useSelector((state) => state?.category?.categories);
 
-  useEffect(()=>{
+  useEffect(() => {
     dispatch(fetchCategories());
-  }, [dispatch])
+  }, [dispatch]);
+
   useEffect(() => {
     if (!slug) return;
     let cancelled = false;
     setFetchStatus("loading");
-    if(token){
+    if (token) {
       dispatch(fetchProfileById(slug))
-      .unwrap()
-      .then((result) => {
-        if (cancelled) return;
-        setFetchStatus(result ? "found" : "notFound");
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        console.warn("Backend fetch failed, falling back to Firebase:", err);
-        setFetchStatus("notFound");
-      })
-    }else{
+        .unwrap()
+        .then((result) => {
+          if (cancelled) return;
+          setFetchStatus(result ? "found" : "notFound");
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          console.warn("Backend fetch failed, falling back to Firebase:", err);
+          setFetchStatus("notFound");
+        });
+    } else {
       dispatch(fetchGeneralProfileById(slug))
-      .unwrap()
-      .then((result) => {
-        if (cancelled) return;
-        setFetchStatus(result ? "found" : "notFound");
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        console.warn("Backend fetch failed, falling back to Firebase:", err);
-        setFetchStatus("notFound");
-      });
+        .unwrap()
+        .then((result) => {
+          if (cancelled) return;
+          setFetchStatus(result ? "found" : "notFound");
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          console.warn("Backend fetch failed, falling back to Firebase:", err);
+          setFetchStatus("notFound");
+        });
     }
     return () => {
       cancelled = true;
@@ -112,12 +134,21 @@ export default function Profile() {
   const displayEmail = profile?.email ?? profileNoToken?.email;
   const displayAddress = profile?.address ?? profileNoToken?.address;
   const displayPhone = profile?.phone ?? profileNoToken?.phoneNumber;
-  const displayMenu = profile?.menu ?? profileNoToken?.menu;
   const displayFacebook = profile?.facebook ?? profileNoToken?.facebookURL;
   const displayInstagram = profile?.instagram ?? profileNoToken?.instagramURL;
   const displayTiktok = profile?.tiktok ?? profileNoToken?.tiktokURL;
   const displayWhatsapp = profile?.whatsapp ?? profileNoToken?.whatsappURL;
-  const displayActivity = categories?.find((cat)=>cat?.id === profile?.activity_id);
+  const displayActivity = categories?.find((cat) => cat?.id === profile?.activity_id);
+
+  // Single PDF menu link.
+  const menuUrl = getMenuUrl(
+    profile?.menu_url,
+    profile?.menuUrl,
+    profile?.menu,
+    profileNoToken?.menuUrl,
+    profileNoToken?.menu,
+  );
+  const menuFileName = getMenuFileName(menuUrl);
 
   const socialLinks = [
     displayFacebook && {
@@ -172,18 +203,6 @@ export default function Profile() {
       text: displayAddress,
     },
   ].filter(Boolean);
-
-  const menuList = Array.isArray(displayMenu)
-    ? displayMenu
-    : displayMenu
-    ? [displayMenu]
-    : [];
-
-  const totalPages = Math.ceil(menuList.length / ITEMS_PER_PAGE);
-  const paginatedMenu = menuList.slice(
-    (menuPage - 1) * ITEMS_PER_PAGE,
-    menuPage * ITEMS_PER_PAGE
-  );
 
   if (!loading && fetchStatus === "notFound" && !profileNoToken) {
     return <ProfileNotFound slug={slug} />;
@@ -303,82 +322,37 @@ export default function Profile() {
             </div>
           )}
 
-          {/* Paginated Menu Gallery Section */}
-          {menuList.length > 0 && (
-            <div className="mt-5 w-full max-w-md flex flex-col items-stretch gap-3">
-              <div className="flex items-center justify-between px-1">
-                <span className="text-xs font-bold text-[#475569] flex items-center gap-x-1.5">
-                  <MenuSquare className="w-4 h-4 text-[#880d1e]" />
-                  قائمة الطعام / المنيو
+          {/* PDF menu link */}
+          {menuUrl && (
+            <div
+              className={`mt-5 w-full max-w-md transition-all duration-700 delay-[475ms] ease-out ${
+                !loading ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
+              }`}
+            >
+              <a
+                href={menuUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex items-center gap-x-3 w-full px-4 py-3 rounded-xl bg-[#F8FAFC] border border-gray-300 hover:border-[#a53860] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md"
+              >
+                <span className="flex items-center justify-center w-10 h-10 rounded-lg bg-[#880d1e]/10 text-[#880d1e] shrink-0">
+                  <FileText className="w-5 h-5" />
                 </span>
-                <span className="text-xs text-gray-400 font-medium">
-                  {menuList.length} عناصر
-                </span>
-              </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                {paginatedMenu.map((mItem, idx) => {
-                  const itemUrl = typeof mItem === "string" ? mItem : mItem?.url;
-                  const itemName = typeof mItem === "object" && mItem?.name ? mItem.name : `منيو ${idx + 1}`;
-                  const isPdf = /\.pdf$/i.test(itemUrl || "");
-                  if (!itemUrl) return null;
-
-                  return (
-                    <a
-                      key={idx}
-                      href={itemUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group relative flex flex-col items-center justify-center p-2 rounded-xl bg-[#F8FAFC] border border-gray-300 hover:border-[#a53860] transition-all duration-300 overflow-hidden shadow-sm"
-                    >
-                      {isPdf ? (
-                        <div className="w-full h-24 flex flex-col items-center justify-center bg-gray-100 rounded-lg text-[#880d1e]">
-                          <MenuSquare className="w-8 h-8 mb-1" />
-                          <span className="text-[11px] font-bold">ملف PDF</span>
-                        </div>
-                      ) : (
-                        <div className="w-full h-28 rounded-lg overflow-hidden bg-gray-100 relative">
-                          <img
-                            src={itemUrl}
-                            alt={itemName}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                          />
-                        </div>
-                      )}
-                      <div className="mt-2 flex items-center justify-between w-full px-1">
-                        <span className="text-xs font-medium text-[#475569] truncate w-full text-right">
-                          {itemName}
-                        </span>
-                        <ExternalLink className="w-3.5 h-3.5 text-gray-400 shrink-0 mr-1" />
-                      </div>
-                    </a>
-                  );
-                })}
-              </div>
-
-              {totalPages > 1 && (
-                <div className="flex items-center justify-center gap-2 mt-2">
-                  <button
-                    type="button"
-                    onClick={() => setMenuPage((p) => Math.max(p - 1, 1))}
-                    disabled={menuPage === 1}
-                    className="px-3 py-1 rounded-lg bg-[#F8FAFC] border border-gray-300 text-xs font-bold text-[#475569] disabled:opacity-40 hover:bg-gray-100 transition-colors cursor-pointer disabled:cursor-not-allowed"
-                  >
-                    السابق
-                  </button>
-                  <span className="text-xs font-bold text-[#475569]">
-                    {menuPage} / {totalPages}
+                <div className="flex flex-col min-w-0 flex-1 text-right">
+                  <span className="text-sm font-bold text-[#1E293B]">
+                    قائمة الطعام / المنيو
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setMenuPage((p) => Math.min(p + 1, totalPages))}
-                    disabled={menuPage === totalPages}
-                    className="px-3 py-1 rounded-lg bg-[#F8FAFC] border border-gray-300 text-xs font-bold text-[#475569] disabled:opacity-40 hover:bg-gray-100 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  <span
+                    dir="ltr"
+                    className="text-xs font-medium text-[#94A3B8] truncate text-right"
                   >
-                    التالي
-                  </button>
+                    {menuFileName}
+                  </span>
                 </div>
-              )}
+
+                <ExternalLink className="w-4 h-4 text-gray-400 group-hover:text-[#a53860] transition-colors shrink-0" />
+              </a>
             </div>
           )}
 

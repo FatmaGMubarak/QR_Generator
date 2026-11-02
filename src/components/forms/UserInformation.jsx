@@ -35,12 +35,9 @@ import { fetchUsers } from "../../store/reducers/auth/authSlice.js";
 import notify from "../../hooks/Notifications";
 import MenuUploader from "./MenuUploader";
 
-/* -------------------------------------------------------------------------- */
-/*                                   CONFIG                                   */
-/* -------------------------------------------------------------------------- */
-
 const MENU_FIELD = "menu";
 const MAX_MENU_PDF_SIZE = 5 * 1024 * 1024;
+const MAX_IMAGE_DIM = 1200;
 
 const SECTION_FIELDS = {
   media: [],
@@ -127,6 +124,52 @@ const isValidValue = (key, value) => {
 
 const slugify = (value = "") =>
   value.toLocaleLowerCase().trim().replace(/\s+/g, "-");
+
+const readAsDataUrl = (blob) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+
+const loadImage = (src) =>
+  new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+
+const dataUrlToFile = async (dataUrl, baseName) => {
+  const blob = await (await fetch(dataUrl)).blob();
+  const ext = blob.type === "image/png" ? "png" : "jpg";
+
+  return new File([blob], `${baseName}.${ext}`, { type: blob.type });
+};
+
+// Resizes + compresses so it fits in sessionStorage (~5MB limit).
+const prepareImage = async (file, baseName) => {
+  const img = await loadImage(await readAsDataUrl(file));
+  const scale = Math.min(1, MAX_IMAGE_DIM / Math.max(img.width, img.height));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(img.width * scale);
+  canvas.height = Math.round(img.height * scale);
+  canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+
+  const type = file.type === "image/png" ? "image/png" : "image/jpeg";
+  const dataUrl = canvas.toDataURL(type, 0.82);
+
+  return { dataUrl, file: await dataUrlToFile(dataUrl, baseName) };
+};
+
+const safeSetItem = (key, value) => {
+  try {
+    sessionStorage.setItem(key, value);
+  } catch {
+  }
+};
 
 const buildWaUrl = (value = "") => {
   let clean = value.replace(/\s+/g, "").replace("+", "");
@@ -250,10 +293,6 @@ const selectStyles = {
     zIndex: 30,
   }),
 };
-
-/* -------------------------------------------------------------------------- */
-/*                              REUSABLE SECTIONS                             */
-/* -------------------------------------------------------------------------- */
 
 function Section({
   icon: Icon,
@@ -531,10 +570,6 @@ function ImageUploadCard({ label, hint, url, onPick, onRemove, variant }) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/*                            USER INFORMATION FORM                          */
-/* -------------------------------------------------------------------------- */
-
 export default function UserInformation() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -604,21 +639,29 @@ export default function UserInformation() {
     [categories],
   );
 
+  // True when the previous visit ended with a successful submit. In that case
+  // the form must start blank instead of restoring the old draft.
+  const [wasSubmitted] = useState(
+    () => sessionStorage.getItem("profileSubmitted") === "true",
+  );
+
+  const [draft] = useState(() => (wasSubmitted ? {} : profile));
+
   // Computed once, from whatever the context/session already holds on mount.
   const [initialValues] = useState(() => ({
-    name: profile?.name || "",
-    activity: profile?.activity || null,
-    bio: profile?.bio || "",
-    email: profile?.email || "",
-    address: profile?.address || "",
-    phoneNumber: profile?.phoneNumber || "",
-    facebookURL: profile?.facebookURL || "",
-    instagramURL: profile?.instagramURL || "",
-    tiktokURL: profile?.tiktokURL || "",
-    whatsappNumber: profile?.whatsappNumber || "",
-    logoURL: profile?.logoURL || "",
-    coverURL: profile?.coverURL || "",
-    menuPdfUrl: getMenuPdfUrl(profile),
+    name: draft?.name || "",
+    activity: draft?.activity || null,
+    bio: draft?.bio || "",
+    email: draft?.email || "",
+    address: draft?.address || "",
+    phoneNumber: draft?.phoneNumber || "",
+    facebookURL: draft?.facebookURL || "",
+    instagramURL: draft?.instagramURL || "",
+    tiktokURL: draft?.tiktokURL || "",
+    whatsappNumber: draft?.whatsappNumber || "",
+    logoURL: draft?.logoURL || "",
+    coverURL: draft?.coverURL || "",
+    menuPdfUrl: getMenuPdfUrl(draft),
   }));
 
   const formik = useFormik({
@@ -641,6 +684,10 @@ export default function UserInformation() {
 
       if (values.activity?.value) {
         profileData.append("activity_id", values.activity.value);
+      }
+
+      if (role === "admin" && selectedUser?.id) {
+        profileData.append("user_id", selectedUser.id);
       }
 
       profileData.append("about_us", values.bio);
@@ -686,13 +733,20 @@ export default function UserInformation() {
             : {}),
         }));
 
-        if (returnedMenuUrl) {
-          setQrProfile((prev) => ({
-            ...prev,
-            menuUrl: returnedMenuUrl,
-            menu: returnedMenuUrl,
-          }));
-        }
+        // qrProfile must also carry the QR value (it was only set on profile).
+        setQrProfile((prev) => ({
+          ...prev,
+          qrValue: qrUrl,
+          ...(returnedMenuUrl
+            ? {
+                menuUrl: returnedMenuUrl,
+                menu: returnedMenuUrl,
+              }
+            : {}),
+        }));
+
+        // Next time the form mounts it starts blank (qrValue is kept).
+        sessionStorage.setItem("profileSubmitted", "true");
 
         notify(response?.message || "تم إنشاء الصفحة بنجاح", "success");
 
@@ -710,13 +764,30 @@ export default function UserInformation() {
       dispatch(fetchUsers());
     }
   }, [dispatch, role]);
+  useEffect(() => {
+    (async () => {
+      try {
+        if (initialValues.logoURL?.startsWith("data:")) {
+          setLogoFile(await dataUrlToFile(initialValues.logoURL, "logo"));
+          setLogoURL(initialValues.logoURL);
+        }
+
+        if (initialValues.coverURL?.startsWith("data:")) {
+          setCoverFile(await dataUrlToFile(initialValues.coverURL, "cover"));
+          setCoverURL(initialValues.coverURL);
+        }
+      } catch {
+        /* ignore */
+      }
+    })();
+  }, []);
 
   useEffect(() => {
-    sessionStorage.setItem("profileCreated", JSON.stringify(profile));
+    safeSetItem("profileCreated", JSON.stringify(profile));
   }, [profile]);
 
   useEffect(() => {
-    sessionStorage.setItem("QR Profile", JSON.stringify(qrProfile));
+    safeSetItem("QR Profile", JSON.stringify(qrProfile));
   }, [qrProfile]);
 
   useEffect(() => {
@@ -828,34 +899,38 @@ export default function UserInformation() {
     }));
   };
 
-  const pickImage = (kind) => (file) => {
+  // Images are stored as compressed data URLs (not blob: URLs) so they
+  // survive a page refresh through the sessionStorage effects above.
+  const pickImage = (kind) => async (file) => {
     const isLogo = kind === "logo";
     const urlKey = isLogo ? "logoURL" : "coverURL";
-    const oldUrl = v[urlKey];
 
-    if (oldUrl?.startsWith("blob:")) {
-      URL.revokeObjectURL(oldUrl);
+    try {
+      const { dataUrl, file: prepared } = await prepareImage(
+        file,
+        isLogo ? "logo" : "cover",
+      );
+
+      // Keep the real File in state, not in Formik.
+      if (isLogo) setLogoFile(prepared);
+      else setCoverFile(prepared);
+
+      formik.setFieldValue(urlKey, dataUrl);
+
+      (isLogo ? setLogoURL : setCoverURL)(dataUrl);
+
+      setProfile((prev) => ({
+        ...prev,
+        [urlKey]: dataUrl,
+      }));
+
+      setQrProfile((prev) => ({
+        ...prev,
+        [urlKey]: dataUrl,
+      }));
+    } catch {
+      notify("تعذر قراءة الصورة، حاول مرة أخرى", "error");
     }
-
-    const url = URL.createObjectURL(file);
-
-    // Keep the real File in state, not in Formik.
-    if (isLogo) setLogoFile(file);
-    else setCoverFile(file);
-
-    formik.setFieldValue(urlKey, url);
-
-    (isLogo ? setLogoURL : setCoverURL)(url);
-
-    setProfile((prev) => ({
-      ...prev,
-      [urlKey]: url,
-    }));
-
-    setQrProfile((prev) => ({
-      ...prev,
-      [urlKey]: url,
-    }));
   };
 
   const removeImage = (kind) => () => {
@@ -934,6 +1009,38 @@ export default function UserInformation() {
       menu: null,
     }));
   };
+
+  // Clears the draft held in the context but KEEPS the submitted qrValue.
+  const clearContextDraft = () => {
+    setProfile((prev) => ({ ...BLANK_PROFILE, qrValue: prev?.qrValue }));
+    setQrProfile((prev) => ({ ...BLANK_PROFILE, qrValue: prev?.qrValue }));
+
+    setName("");
+    setClientName("");
+    setActivity("");
+    setBio("");
+    setEmail("");
+    setAddress("");
+    setMenu(null);
+    setMenuPreviewUrl([]);
+    setPhoneNumber("");
+    setFacebookURL("");
+    setInstagramURL("");
+    setTiktokURL("");
+    setWhatsappNumber("");
+    setWhatsappURL("");
+    setLogoURL("");
+    setCoverURL("");
+  };
+
+  // Returning to the form after a successful submit: start from a blank form.
+  useEffect(() => {
+    if (!wasSubmitted) return;
+
+    sessionStorage.removeItem("profileSubmitted");
+    clearContextDraft();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleCancel = () => {
     [v.logoURL, v.coverURL].forEach((url) => {
