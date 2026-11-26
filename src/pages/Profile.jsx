@@ -140,7 +140,6 @@ export default function Profile() {
   const displayWhatsapp = profile?.whatsapp ?? profileNoToken?.whatsappURL;
   const displayActivity = categories?.find((cat) => cat?.id === profile?.activity_id);
 
-  // Single PDF menu link.
   const menuUrl = getMenuUrl(
     profile?.menu_url,
     profile?.menuUrl,
@@ -148,6 +147,7 @@ export default function Profile() {
     profileNoToken?.menuUrl,
     profileNoToken?.menu,
   );
+
   const menuFileName = getMenuFileName(menuUrl);
 
   const socialLinks = [
@@ -322,39 +322,37 @@ export default function Profile() {
             </div>
           )}
 
+
           {/* PDF menu link */}
-          {menuUrl && (
-            <div
-              className={`mt-5 w-full max-w-md transition-all duration-700 delay-[475ms] ease-out ${
-                !loading ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
-              }`}
-            >
-              <a
-                href={menuUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group flex items-center gap-x-3 w-full px-4 py-3 rounded-xl bg-[#F8FAFC] border border-gray-300 hover:border-[#a53860] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md"
-              >
-                <span className="flex items-center justify-center w-10 h-10 rounded-lg bg-[#880d1e]/10 text-[#880d1e] shrink-0">
-                  <FileText className="w-5 h-5" />
-                </span>
+   {displayActivity?.name?.trim() === "مطاعم وكافيهات" && menuUrl && (
+  <div
+    className={`mt-5 w-full max-w-md transition-all duration-700 delay-[475ms] ease-out ${
+      !loading ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
+    }`}
+  >
+    <a
+      href={menuUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="group flex items-center gap-x-3 w-full px-4 py-3 rounded-xl bg-[#F8FAFC] border border-gray-300 hover:border-[#a53860] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md"
+    >
+      <span className="flex items-center justify-center w-10 h-10 rounded-lg bg-[#880d1e]/10 text-[#880d1e] shrink-0">
+        <FileText className="w-5 h-5" />
+      </span>
 
-                <div className="flex flex-col min-w-0 flex-1 text-right">
-                  <span className="text-sm font-bold text-[#1E293B]">
-                    قائمة الطعام / المنيو
-                  </span>
-                  <span
-                    dir="ltr"
-                    className="text-xs font-medium text-[#94A3B8] truncate text-right"
-                  >
-                    {menuFileName}
-                  </span>
-                </div>
+      <div className="flex flex-col min-w-0 flex-1 text-right">
+        <span className="text-sm font-bold text-[#1E293B]">
+          قائمة الطعام / المنيو
+        </span>
+        <span className="text-xs font-medium text-[#94A3B8] truncate text-right">
+          {menuFileName}
+        </span>
+      </div>
 
-                <ExternalLink className="w-4 h-4 text-gray-400 group-hover:text-[#a53860] transition-colors shrink-0" />
-              </a>
-            </div>
-          )}
+      <ExternalLink className="w-4 h-4 text-gray-400 group-hover:text-[#a53860] transition-colors shrink-0" />
+    </a>
+  </div>
+)}
 
           {socialLinks.length > 0 && (
             <div

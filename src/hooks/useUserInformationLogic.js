@@ -21,6 +21,8 @@ export default function useUserInformationLogic() {
   const [instagramURL, setInstagramURL] = useState("");
   const [tiktokURL, setTiktokURL] = useState("");
   const [whatsappURL, setWhatsappURL] = useState("");
+  const [walletLink, setWalletLink] = useState("");
+  const [instaLink, setInstaLink] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState( "");
   const [hasErrors, setHasErrors] = useState(false);
   const [resetForm, setResetForm] = useState(null);
@@ -43,6 +45,8 @@ export default function useUserInformationLogic() {
     instagramURL: storedProfile?.instagramURL ||"",
     tiktokURL: storedProfile?.tiktokURL ||"",
     whatsappNumber: storedProfile?.whatsappNumber ||"",
+    walletLink: storedProfile?.walletLink ||"",
+    instaLink: storedProfile?.instaLink ||"",
     whatsappURL: storedProfile?.whatsappURL ||"",
     logoURL: storedProfile?.logoURL || "",
     coverURL: storedProfile?.coverURL ||""
@@ -63,6 +67,8 @@ export default function useUserInformationLogic() {
     tiktokURL: storedProfileEdit?.tiktokURL ||"",
     whatsappNumber: storedProfileEdit?.whatsappNumber ||"",
     whatsappURL: storedProfileEdit?.whatsappURL ||"",
+    walletLink: storedProfileEdit?.walletLink ||"",
+    instaLink: storedProfileEdit?.instaLink ||"",
     logoURL: storedProfileEdit?.logoURL || "",
     coverURL: storedProfileEdit?.coverURL ||""
   })
@@ -81,6 +87,8 @@ export default function useUserInformationLogic() {
     tiktokURL: storedQrProfile?.tiktokURL ||"",
     whatsappNumber: storedQrProfile?.whatsappNumber ||"",
     whatsappURL: storedQrProfile?.whatsappURL ||"",
+    walletLink: storedQrProfile?.walletLink ||"",
+    instaLink: storedQrProfile?.instaLink ||"",
     logoURL: storedQrProfile?.logoURL || "",
     coverURL: storedQrProfile?.coverURL ||""
   })
@@ -99,6 +107,8 @@ export default function useUserInformationLogic() {
     tiktokURL: storedQrProfileEdit?.tiktokURL ||"",
     whatsappNumber: storedQrProfileEdit?.whatsappNumber ||"",
     whatsappURL: storedQrProfileEdit?.whatsappURL ||"",
+    walletLink: storedQrProfileEdit?.walletLink ||"",
+    instaLink: storedQrProfileEdit?.instaLink ||"",
     logoURL: storedQrProfileEdit?.logoURL || "",
     coverURL: storedQrProfileEdit?.coverURL ||""
   });
@@ -189,6 +199,8 @@ export default function useUserInformationLogic() {
     menu,
     address,
     menuPreviewUrl,
+    walletLink,
+    instaLink,
 
     setLogoURL,
     setCoverURL,
@@ -216,6 +228,8 @@ export default function useUserInformationLogic() {
     setMenu,
     setAddress,
     setMenuPreviewUrl,
+    setWalletLink,
+    setInstaLink,
 
     handleCancel,
   }

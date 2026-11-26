@@ -20,6 +20,7 @@ import { SiInstagram } from "react-icons/si";
 
 
 import { deleteProfile, fetchProfileById } from "../store/reducers/profileSlice.js";
+import { fetchCategories } from "../store/reducers/categorySlice.js";
 
 import cover from "../assets/pietro-de-grandi-T7K4aEPoGGk-unsplash.jpg";
 import avatar from "../assets/avatar.png";
@@ -36,10 +37,15 @@ export default function DisplayProfile() {
 
   const profile = useSelector((state) => state?.profile?.profile);
   const loading = useSelector((state) => state?.profile?.loading);
+  const categories = useSelector((state) => state?.category?.categories);
 
   const role = useSelector((state)=> state.auth.role);
 
   const location = useLocation();
+
+  useEffect(() => {
+    dispatch(fetchCategories());
+  }, [dispatch]);
 
 
   useEffect(() => {
@@ -65,6 +71,12 @@ export default function DisplayProfile() {
         notify(err.message, "error");
     }
   };
+
+  const displayActivity = categories?.find(
+    (cat) => cat?.id === profile?.activity_id,
+  );
+  const isRestaurantOrCafe =
+    displayActivity?.name?.trim() === "مطاعم وكافيهات";
 
   if (loading) {
     return (
@@ -355,7 +367,8 @@ export default function DisplayProfile() {
 
 
             {/* Menu */}
-            {profile?.menu && (
+            {/* Menu */}
+            {isRestaurantOrCafe && profile?.menu && (
               <div
                 className="
                 w-full
@@ -370,48 +383,7 @@ export default function DisplayProfile() {
                   transition-colors duration-200
                 "
               >
-
-
-                  {/* <div className="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center">
-                    <Utensils
-                      size={19}
-                      className="text-orange-600"
-                    />
-                  </div> */}
-
-                  {/* <div>
-                    <h3 className="font-bold text-gray-800">
-                       المنيو
-                    </h3>
-
-                    <p className="text-xs text-gray-400 mt-0.5">
-                      رابط القائمة الخاصة بك
-                    </p>
-                  </div> */}
-<MenuGallery menu={profile?.menu} />
-
-
-                {/* <a
-                  href={profile.menu}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="
-                    flex items-center justify-center gap-2
-                    px-4 py-2.5
-                    rounded-lg
-                    border border-gray-200
-                    bg-white
-                    text-gray-700
-                    text-sm font-semibold
-                    hover:bg-gray-50
-                    hover:border-gray-300
-                    transition-colors duration-200
-                  "
-                >
-                  عرض المنيو
-                  <ExternalLink size={16} />
-                </a> */}
-
+                <MenuGallery menu={profile?.menu} />
               </div>
             )}
 

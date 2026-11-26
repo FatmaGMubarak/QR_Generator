@@ -30,6 +30,8 @@ import {
   MdErrorOutline,
   MdUndo,
   MdPhotoCamera,
+  MdAccountBalanceWallet,
+  MdLink,
 } from "react-icons/md";
 
 import { useUserOptions } from "../../context/UserOptionsContext";
@@ -54,7 +56,14 @@ const SECTION_FIELDS = {
   media: [],
   personal: ["name", "email", "address", "phoneNumber", "bio"],
   menu: [],
-  social: ["facebookURL", "instagramURL", "tiktokURL", "whatsappNumber"],
+  social: [
+    "facebookURL",
+    "instagramURL",
+    "tiktokURL",
+    "whatsappNumber",
+    "walletLink",
+    "instaLink",
+  ],
 };
 
 const optionalMatch = (regex, message) =>
@@ -122,6 +131,13 @@ const validationSchema = Yup.object({
     /^(?:\+?20|0)?1[0125][0-9]{8}$/,
     "برجاء ادخال رقم واتساب مصري صحيح (مثال: 01096890544)",
   ),
+  walletLink: Yup.string()
+    .trim()
+    .url("برجاء إدخال رابط محفظة صحيح يبدأ بـ https://"),
+
+  instaLink: Yup.string()
+    .trim()
+    .url("برجاء إدخال رابط انستاباي صحيح يبدأ بـ https://"),
 });
 
 const isValidValue = (key, value) => {
@@ -549,7 +565,7 @@ export default function EditUserInformation() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
-  const {
+const {
     editQrProfile,
     setLogoURL,
     setCoverURL,
@@ -566,6 +582,8 @@ export default function EditUserInformation() {
     setTiktokURL,
     setWhatsappURL,
     setWhatsappNumber,
+    setWalletLink, 
+    setInstaLink,  
     setEditProfile,
     setEditQrProfile,
     setErrors,
@@ -655,6 +673,8 @@ export default function EditUserInformation() {
       instagramURL: profile?.instagram || "",
       tiktokURL: profile?.tiktok || "",
       whatsappNumber: waToLocal(profile?.whatsapp),
+      walletLink: profile?.walletLink || profile?.wallet_link || "",
+      instaLink: profile?.instaLink || profile?.insta_link || "",
 
       logoURL: profile?.logo || "",
       coverURL: profile?.cover || "",
@@ -686,6 +706,8 @@ export default function EditUserInformation() {
       data.append("instagram", values.instagramURL);
       data.append("tiktok", values.tiktokURL);
       data.append("whatsapp", values.whatsappNumber);
+      data.append("walletLink", values.walletLink);
+      data.append("instaLink", values.instaLink);
 
       if (logoFile instanceof File) {
         data.append("logo", logoFile);
@@ -780,6 +802,16 @@ export default function EditUserInformation() {
 
     setWhatsappNumber(waNumber);
     setWhatsappURL(waNumber ? profile.whatsapp : "");
+    setPhoneNumber(profile.phone || "");
+    setFacebookURL(profile.facebook || "");
+    setInstagramURL(profile.instagram || "");
+    setTiktokURL(profile.tiktok || "");
+
+    const walletValue = profile.walletLink || profile.wallet_link || "";
+    const instaValue = profile.instaLink || profile.insta_link || "";
+
+    setWalletLink?.(walletValue);
+    setInstaLink?.(instaValue);
 
     setLogoURL(profile.logo || null);
     setCoverURL(profile.cover || null);
@@ -852,6 +884,8 @@ export default function EditUserInformation() {
     facebookURL: setFacebookURL,
     instagramURL: setInstagramURL,
     tiktokURL: setTiktokURL,
+    ...(typeof setWalletLink === "function" ? { walletLink: setWalletLink } : {}),
+    ...(typeof setInstaLink === "function" ? { instaLink: setInstaLink } : {}),
   };
 
   const PUSH_ALWAYS = ["name", "email", "address"];
@@ -1432,6 +1466,26 @@ export default function EditUserInformation() {
                   </button>
                 ) : null
               }
+            />
+
+            <TextField
+              {...fieldProps("walletLink")}
+              label="رابط المحفظة"
+              icon={MdAccountBalanceWallet}
+              type="url"
+              dir="ltr"
+              className="text-left"
+              placeholder="https://"
+            />
+
+            <TextField
+              {...fieldProps("instaLink")}
+              label="رابط انستاباي"
+              icon={MdLink}
+              type="url"
+              dir="ltr"
+              className="text-left"
+              placeholder="https://ipn.eg/..."
             />
           </div>
         </Section>

@@ -26,6 +26,8 @@ import {
   MdErrorOutline,
   MdUndo,
   MdPhotoCamera,
+  MdAccountBalanceWallet,
+  MdLink,
 } from "react-icons/md";
 
 import { useUserOptions } from "../../context/UserOptionsContext";
@@ -43,7 +45,14 @@ const SECTION_FIELDS = {
   media: [],
   personal: ["name", "email", "address", "phoneNumber", "bio"],
   menu: [],
-  social: ["facebookURL", "instagramURL", "tiktokURL", "whatsappNumber"],
+  social: [
+    "facebookURL",
+    "instagramURL",
+    "tiktokURL",
+    "whatsappNumber",
+    "walletLink",
+    "instaLink",
+  ],
 };
 
 const optionalMatch = (regex, message) =>
@@ -111,6 +120,13 @@ const validationSchema = Yup.object({
     /^(?:\+?20|0)?1[0125][0-9]{8}$/,
     "برجاء ادخال رقم واتساب مصري صحيح (مثال: 01096890544)",
   ),
+  walletLink: Yup.string()
+    .trim()
+    .url("برجاء إدخال رابط محفظة صحيح يبدأ بـ https://"),
+
+  instaLink: Yup.string()
+    .trim()
+    .url("برجاء إدخال رابط انستاباي صحيح يبدأ بـ https://"),
 });
 
 const isValidValue = (key, value) => {
@@ -231,6 +247,8 @@ const BLANK_VALUES = {
   instagramURL: "",
   tiktokURL: "",
   whatsappNumber: "",
+  walletLink: "",
+  instaLink: "",
   logoURL: "",
   coverURL: "",
   menuPdfUrl: "",
@@ -252,6 +270,8 @@ const BLANK_PROFILE = {
   tiktokURL: "",
   whatsappNumber: "",
   whatsappURL: "",
+  walletLink: "",
+  instaLink: "",
   logoURL: "",
   coverURL: "",
 };
@@ -579,7 +599,7 @@ export default function UserInformation() {
   const categories = useSelector((state) => state?.category?.categories);
   const loadingProfile = useSelector((state) => state?.profile?.loading);
 
-  const {
+const {
     profile,
     qrProfile,
     setLogoURL,
@@ -597,6 +617,8 @@ export default function UserInformation() {
     setTiktokURL,
     setWhatsappURL,
     setWhatsappNumber,
+    setWalletLink,
+    setInstaLink, 
     setProfile,
     setQrProfile,
     setErrors,
@@ -662,6 +684,8 @@ export default function UserInformation() {
     logoURL: draft?.logoURL || "",
     coverURL: draft?.coverURL || "",
     menuPdfUrl: getMenuPdfUrl(draft),
+    walletLink: draft?.walletLink || "",
+    instaLink: draft?.instaLink || "",
   }));
 
   const formik = useFormik({
@@ -698,6 +722,8 @@ export default function UserInformation() {
       profileData.append("instagram", values.instagramURL);
       profileData.append("tiktok", values.tiktokURL);
       profileData.append("whatsapp", values.whatsappNumber);
+      profileData.append("walletLink", values.walletLink);
+      profileData.append("instaLink", values.instaLink);
 
       if (logoFile instanceof File) {
         profileData.append("logo", logoFile);
@@ -810,6 +836,8 @@ export default function UserInformation() {
     facebookURL: setFacebookURL,
     instagramURL: setInstagramURL,
     tiktokURL: setTiktokURL,
+    ...(typeof setWalletLink === "function" ? { walletLink: setWalletLink } : {}),
+    ...(typeof setInstaLink === "function" ? { instaLink: setInstaLink } : {}),
   };
 
   const PUSH_ALWAYS = ["name", "email", "address"];
@@ -1388,6 +1416,26 @@ export default function UserInformation() {
                   </button>
                 ) : null
               }
+            />
+
+            <TextField
+              {...fieldProps("walletLink")}
+              label="رابط المحفظة"
+              icon={MdAccountBalanceWallet}
+              type="url"
+              dir="ltr"
+              className="text-left"
+              placeholder="https://"
+            />
+
+            <TextField
+              {...fieldProps("instaLink")}
+              label="رابط انستاباي"
+              icon={MdLink}
+              type="url"
+              dir="ltr"
+              className="text-left"
+              placeholder="https://ipn.eg/..."
             />
           </div>
         </Section>
