@@ -323,6 +323,13 @@ export default function DisplayProfile() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
+{profile?.whatsapp && (
+                    <SocialItem
+                      icon={<MessageCircle size={18} />}
+                      label="واتساب"
+                      href={profile.whatsapp}
+                    />
+                  )}
                   {profile?.facebook && (
                     <SocialItem
                       icon={<SlSocialFacebook size={18} />}
@@ -347,13 +354,7 @@ export default function DisplayProfile() {
                     />
                   )}
 
-                  {profile?.whatsapp && (
-                    <SocialItem
-                      icon={<MessageCircle size={18} />}
-                      label="واتساب"
-                      href={profile.whatsapp}
-                    />
-                  )}
+                  
 
                   {!profile?.facebook &&
                     !profile?.instagram &&

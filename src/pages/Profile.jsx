@@ -154,6 +154,13 @@ export default function Profile() {
   const menuFileName = getMenuFileName(menuUrl);
 
   const socialLinks = [
+    displayWhatsapp && {
+      key: "whatsapp",
+      href: displayWhatsapp,
+      label: "واتساب",
+      icon: IoLogoWhatsapp,
+      className: "bg-[#25D366] text-white hover:bg-[#1fb958]",
+    },
     displayFacebook && {
       key: "facebook",
       href: displayFacebook,
@@ -161,6 +168,7 @@ export default function Profile() {
       icon: FaFacebook,
       className: "bg-[#1877F2] text-white hover:bg-[#1466d6]",
     },
+    
     displayInstagram && {
       key: "instagram",
       href: displayInstagram,
@@ -177,13 +185,7 @@ export default function Profile() {
       className:
         "bg-gradient-to-r from-[#25F4EE] to-[#FE2C55] text-white hover:opacity-90",
     },
-    displayWhatsapp && {
-      key: "whatsapp",
-      href: displayWhatsapp,
-      label: "واتساب",
-      icon: IoLogoWhatsapp,
-      className: "bg-[#25D366] text-white hover:bg-[#1fb958]",
-    },
+    
   ].filter(Boolean);
 
   const showPayments =
