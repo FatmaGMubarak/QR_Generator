@@ -28,6 +28,7 @@ import notify from "../hooks/Notifications.js";
 import AdminTopbar from "../components/admin/ui/AdminTopbar.jsx";
 import DeleteModal from "../components/common/DeleteModal.jsx";
 import MenuGallery from "../components/common/MenuGallery.jsx";
+import { MdAccountBalanceWallet, MdLink } from "react-icons/md";
 
 export default function DisplayProfile() {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -42,6 +43,9 @@ export default function DisplayProfile() {
   const role = useSelector((state)=> state.auth.role);
 
   const location = useLocation();
+
+    const walletUrl = "http://vf.eg/vfcash?id=mt&qrId=PXKqvm&qrString=812dd1251e454dd50df5c27450c9347380354406e360eb551200142b8bbaa433";
+  const instaUrl = "https://ipn.eg/S/mmohamedssaeed2222/instapay/2ZPaUT";
 
   useEffect(() => {
     dispatch(fetchCategories());
@@ -94,7 +98,7 @@ export default function DisplayProfile() {
           <h2 className="text-lg font-semibold text-gray-700">
             الملف الشخصي غير موجود
           </h2>
-          <p className="text-sm text-gray-400 mt-1">
+          <p className="text-sm text-gray-100 mt-1">
             لم نتمكن من العثور على هذا الملف الشخصي.
           </p>
         </div>
@@ -111,7 +115,7 @@ export default function DisplayProfile() {
     {(role !== "Admin" && role !== 'user') && <AdminTopbar />}
     <div
       dir="rtl"
-      className="min-h-screen bg-gradient-to-r from-[#ffafcc] via-[#ff8fa3] to-[#4c956c] px-4 py-6 sm:px-6 lg:px-8  mt-[20] md:mt-[6%]"
+      className="min-h-screen bg-gradient-to-r from-[#ffafcc] via-[#ff8fa3] to-[#4c956c] px-4 py-6 sm:px-6 lg:px-8 mt-[20] md:mt-[10%] lg:mt-[7%]"
     >
       <div className="max-w-6xl mx-auto">
 
@@ -366,7 +370,65 @@ export default function DisplayProfile() {
             </div>
 
 
-            {/* Menu */}
+
+
+            {/* Payment Methods */}
+{
+  profile?.name === "Kosharypalace"  && (
+    <div className="bg-white border border-gray-200 rounded-xl p-5 mt-5">
+
+                <div className="w-full flex items-center gap-x-3 mb-5 p-3 bg-[#F8FAFC] border-b border-[#E2E8F0] hover:bg-[#F1F5F9] rounded-xl">
+
+                  <div className="w-10 h-10 rounded-lg bg-blue-200 flex items-center justify-center">
+                    <ExternalLink
+                      size={19}
+                      className="text-blue-600"
+                    />
+                  </div>
+
+                  <div>
+                    <h3 className="font-bold text-gray-800">
+                     طرق الدفع
+                    </h3>
+
+                    <p className="text-xs text-gray-400 mt-0.5">
+                      حسابات الدفع 
+                    </p>
+                  </div>
+
+                </div>
+
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+                  {walletUrl && (
+                    <SocialItem
+                      icon={<MdAccountBalanceWallet size={18} />}
+                      label="فودافون كاش"
+                      href={walletUrl}
+                    />
+                  )}
+
+                  {instaUrl && (
+                    <SocialItem
+                      icon={<MdLink size={18} />}
+                      label="انستا باى"
+                      href={instaUrl}
+                    />
+                  )}
+                  {!walletUrl &&
+                    !instaUrl &&
+                    (
+                      <p className="text-sm text-gray-400 col-span-full">
+                        لا توجد حسابات مرتبطة
+                      </p>
+                    )}
+
+                </div>
+              </div>
+  )
+}
+
             {/* Menu */}
             {isRestaurantOrCafe && profile?.menu && (
               <div

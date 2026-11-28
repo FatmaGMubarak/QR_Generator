@@ -4,7 +4,7 @@ import { FaFacebook, FaPhone } from "react-icons/fa";
 import { BiLogoInstagramAlt } from "react-icons/bi";
 import { SiTiktok } from "react-icons/si";
 import { IoLogoWhatsapp } from "react-icons/io";
-import { MdKeyboardDoubleArrowLeft, MdImageNotSupported } from "react-icons/md";
+import { MdKeyboardDoubleArrowLeft, MdImageNotSupported, MdAccountBalanceWallet, MdLink } from "react-icons/md";
 import { FaUserLarge } from "react-icons/fa6";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchGeneralProfileById, fetchProfileById } from "../store/reducers/profileSlice.js";
@@ -147,6 +147,9 @@ export default function Profile() {
     profileNoToken?.menuUrl,
     profileNoToken?.menu,
   );
+
+  const walletUrl = "http://vf.eg/vfcash?id=mt&qrId=PXKqvm&qrString=812dd1251e454dd50df5c27450c9347380354406e360eb551200142b8bbaa433";
+  const instaUrl = "https://ipn.eg/S/mmohamedssaeed2222/instapay/2ZPaUT";
 
   const menuFileName = getMenuFileName(menuUrl);
 
@@ -323,7 +326,63 @@ export default function Profile() {
           )}
 
 
-          {/* PDF menu link */}
+          {/* Wallet link */}
+   {displayActivity?.name?.trim() === "مطاعم وكافيهات" && walletUrl && displayName === "Kosharypalace" && (
+  <div
+    className={`mt-5 w-full max-w-md transition-all duration-700 delay-[475ms] ease-out ${
+      !loading ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
+    }`}
+  >
+    <a
+      href={walletUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="group flex items-center gap-x-3 w-full px-4 py-3 rounded-xl bg-[#F8FAFC] border border-gray-300 hover:border-[#a53860] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md"
+    >
+      <span className="flex items-center justify-center w-10 h-10 rounded-lg bg-[#880d1e]/10 text-[#880d1e] shrink-0">
+        <MdAccountBalanceWallet className="w-5 h-5" />
+      </span>
+
+      <div className="flex flex-col min-w-0 flex-1 text-right">
+        <span className="text-sm font-bold text-[#1E293B]">
+         فودافون كاش
+        </span>
+        
+      </div>
+
+      <ExternalLink className="w-4 h-4 text-gray-400 group-hover:text-[#a53860] transition-colors shrink-0" />
+    </a>
+  </div>
+)}
+
+   {displayActivity?.name?.trim() === "مطاعم وكافيهات" && instaUrl && displayName === "Kosharypalace" && (
+  <div
+    className={`mt-5 w-full max-w-md transition-all duration-700 delay-[475ms] ease-out ${
+      !loading ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
+    }`}
+  >
+    <a
+      href={instaUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="group flex items-center gap-x-3 w-full px-4 py-3 rounded-xl bg-[#F8FAFC] border border-gray-300 hover:border-[#a53860] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md"
+    >
+      <span className="flex items-center justify-center w-10 h-10 rounded-lg bg-[#880d1e]/10 text-[#880d1e] shrink-0">
+        <MdLink className="w-5 h-5" />
+      </span>
+
+      <div className="flex flex-col min-w-0 flex-1 text-right">
+        <span className="text-sm font-bold text-[#1E293B]">
+        انستا باى
+        </span>
+        
+      </div>
+
+      <ExternalLink className="w-4 h-4 text-gray-400 group-hover:text-[#a53860] transition-colors shrink-0" />
+    </a>
+  </div>
+)}
+
    {displayActivity?.name?.trim() === "مطاعم وكافيهات" && menuUrl && (
   <div
     className={`mt-5 w-full max-w-md transition-all duration-700 delay-[475ms] ease-out ${

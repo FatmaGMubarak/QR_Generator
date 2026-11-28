@@ -1470,7 +1470,7 @@ const {
 
             <TextField
               {...fieldProps("walletLink")}
-              label="رابط المحفظة"
+              label="فودافون كاش"
               icon={MdAccountBalanceWallet}
               type="url"
               dir="ltr"
@@ -1480,7 +1480,7 @@ const {
 
             <TextField
               {...fieldProps("instaLink")}
-              label="رابط انستاباي"
+              label=" انستاباي"
               icon={MdLink}
               type="url"
               dir="ltr"

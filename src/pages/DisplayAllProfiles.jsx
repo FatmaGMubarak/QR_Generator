@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { useLocation } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
 
-import { fetchProfiles } from "../store/reducers/profileSlice";
+import { fetchHomeProfiles, fetchProfiles } from "../store/reducers/profileSlice";
 import ProfileCard from "../components/common/ProfileCard";
 
 const PAGE_SIZE = 9;
@@ -13,13 +13,13 @@ export default function DisplayAllProfiles() {
   const location = useLocation();
   const role = useSelector((state)=> state.auth.role);
 
-  const profiles = useSelector((state) => state?.profile?.profiles) || [];
+  const profiles = useSelector((state) => state?.profile?.homeProfiles) || [];
   const loading = useSelector((state) => state?.profile?.loading);
 
   const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
-    dispatch(fetchProfiles());
+    dispatch(fetchHomeProfiles());
   }, [dispatch]);
 
   const totalPages = Math.max(1, Math.ceil(profiles.length / PAGE_SIZE));

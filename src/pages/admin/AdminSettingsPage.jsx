@@ -338,7 +338,7 @@ export default function AdminSettingsPage() {
             htmlFor="walletLink"
             className="block text-sm font-semibold text-slate-600 mb-2"
           >
-            رابط المحفظة
+            فودافون كاش 
           </label>
           <div className="relative">
             <Wallet
@@ -372,7 +372,7 @@ export default function AdminSettingsPage() {
             htmlFor="instaLink"
             className="block text-sm font-semibold text-slate-600 mb-2"
           >
-            رابط انستاباي
+           انستاباي
           </label>
           <div className="relative">
             <Link2
