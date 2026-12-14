@@ -183,8 +183,7 @@ const prepareImage = async (file, baseName) => {
 const safeSetItem = (key, value) => {
   try {
     sessionStorage.setItem(key, value);
-  } catch {
-  }
+  } catch {}
 };
 
 const buildWaUrl = (value = "") => {
@@ -371,9 +370,7 @@ function Section({
         }`}
       >
         <div className="overflow-hidden">
-          <div className="p-5 md:p-6 border-t border-[#E2E8F0]">
-            {children}
-          </div>
+          <div className="p-5 md:p-6 border-t border-[#E2E8F0]">{children}</div>
         </div>
       </div>
     </section>
@@ -599,7 +596,7 @@ export default function UserInformation() {
   const categories = useSelector((state) => state?.category?.categories);
   const loadingProfile = useSelector((state) => state?.profile?.loading);
 
-const {
+  const {
     profile,
     qrProfile,
     setLogoURL,
@@ -618,7 +615,7 @@ const {
     setWhatsappURL,
     setWhatsappNumber,
     setWalletLink,
-    setInstaLink, 
+    setInstaLink,
     setProfile,
     setQrProfile,
     setErrors,
@@ -661,15 +658,12 @@ const {
     [categories],
   );
 
-  // True when the previous visit ended with a successful submit. In that case
-  // the form must start blank instead of restoring the old draft.
   const [wasSubmitted] = useState(
     () => sessionStorage.getItem("profileSubmitted") === "true",
   );
 
   const [draft] = useState(() => (wasSubmitted ? {} : profile));
 
-  // Computed once, from whatever the context/session already holds on mount.
   const [initialValues] = useState(() => ({
     name: draft?.name || "",
     activity: draft?.activity || null,
@@ -690,8 +684,6 @@ const {
 
   const formik = useFormik({
     initialValues,
-    // IMPORTANT: must stay false. `profile` changes on every keystroke
-    // (setProfile), and reinitializing would reset the form each time.
     enableReinitialize: false,
     validationSchema,
     onSubmit: submitProfilePage,
@@ -722,8 +714,8 @@ const {
       profileData.append("instagram", values.instagramURL);
       profileData.append("tiktok", values.tiktokURL);
       profileData.append("whatsapp", values.whatsappNumber);
-      profileData.append("walletLink", values.walletLink);
-      profileData.append("instaLink", values.instaLink);
+      profileData.append("wallet-link", values.walletLink);
+      profileData.append("insta-link", values.instaLink);
 
       if (logoFile instanceof File) {
         profileData.append("logo", logoFile);
@@ -736,9 +728,6 @@ const {
       if (menuFile instanceof File) {
         profileData.append(MENU_FIELD, menuFile);
       }
-
-      // Debug: uncomment to inspect what is really being sent.
-      // for (const [k, val] of profileData.entries()) console.log(k, val);
 
       const response = await dispatch(createProfile(profileData)).unwrap();
 
@@ -759,7 +748,6 @@ const {
             : {}),
         }));
 
-        // qrProfile must also carry the QR value (it was only set on profile).
         setQrProfile((prev) => ({
           ...prev,
           qrValue: qrUrl,
@@ -771,7 +759,6 @@ const {
             : {}),
         }));
 
-        // Next time the form mounts it starts blank (qrValue is kept).
         sessionStorage.setItem("profileSubmitted", "true");
 
         notify(response?.message || "تم إنشاء الصفحة بنجاح", "success");
@@ -836,7 +823,9 @@ const {
     facebookURL: setFacebookURL,
     instagramURL: setInstagramURL,
     tiktokURL: setTiktokURL,
-    ...(typeof setWalletLink === "function" ? { walletLink: setWalletLink } : {}),
+    ...(typeof setWalletLink === "function"
+      ? { walletLink: setWalletLink }
+      : {}),
     ...(typeof setInstaLink === "function" ? { instaLink: setInstaLink } : {}),
   };
 

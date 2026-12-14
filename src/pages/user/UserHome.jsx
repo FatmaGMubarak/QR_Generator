@@ -3,7 +3,10 @@ import Search from "../../components/common/Search";
 import CategoriesListing from "../../components/common/CategoriesListing";
 import CategoryCard from "../../components/common/CategoryCard";
 import { useDispatch, useSelector } from "react-redux";
-import { fetchHomeProfiles, fetchProfiles } from "../../store/reducers/profileSlice";
+import {
+  fetchHomeProfiles,
+  fetchProfiles,
+} from "../../store/reducers/profileSlice";
 import CategorySlideshow from "../../components/common/CategorySlideshow";
 import { useLocation } from "react-router-dom";
 import ProfileCard from "../../components/common/ProfileCard";
@@ -16,21 +19,21 @@ export default function UserHome() {
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const profiles = useSelector((state) => state?.profile?.profiles) || [];
-  const homeProfiles = useSelector((state)=> state?.profile?.homeProfiles) || [];
+  const homeProfiles =
+    useSelector((state) => state?.profile?.homeProfiles) || [];
   // const categories = useSelector((state) => state?.category?.categories);
   const loading = useSelector((state) => state?.profile?.loading);
 
   const dispatch = useDispatch();
 
   const location = useLocation();
-  const role = useSelector((state)=>state.auth.role);
+  const role = useSelector((state) => state.auth.role);
 
   useEffect(() => {
     dispatch(fetchProfiles());
     // dispatch(fetchCategories());
     dispatch(fetchHomeProfiles());
   }, [dispatch]);
-
 
   // useEffect(() => {
   //   sessionStorage.removeItem("profileCreated");
@@ -143,33 +146,46 @@ export default function UserHome() {
       </div>
       <div className="w-full flex flex-col gap-y-2 justify-center items-center mt-[20%] md:mt-[7%] lg:mt-[3%]">
         <Search onSearch={setSearchQuery} />
-        <CategoriesListing
-                       onCategorySelect={setSelectedCategory}
-                     />
+        <CategoriesListing onCategorySelect={setSelectedCategory} />
       </div>
 
-      <div className='w-full flex flex-col gap-y-4 mt-6 sm:mt-4 lg:pr-5'>
-              <div className='w-full flex justify-between items-center'>
-                <h1 className='text-lg sm:text-xl font-bold'>كل المنشآت</h1>
-                {filteredHomeProfiles?.length > 4 && <div className='flex items-center gap-x-2 bg-[#397a55] hover:bg-[#2a6041] transition-all ease-in-out text-white px-3 py-2 rounded-lg lg:ml-24'>
-                  <Link to={"/display-all-profiles"}>عرض المزيد </Link>
-                  <MdKeyboardDoubleArrowLeft className="text-2xl font-bold" />
-                </div>}
-              </div>
-              {filteredHomeProfiles?.length > 0 ? (
-                <div className='w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 justify-center items-center gap-2'>
-                {filteredHomeProfiles?.slice(0, 4)?.map((profile)=>{
-                return (
-                  <ProfileCard key={profile?.id} logoImg={profile?.logo} name={profile?.name} slug={profile?.slug} activity={profile?.activity_id}/>
-                )
-              })}
-              </div>
-              ) :(
-                <div className='flex items-center justify-center w-full'>
-                  <p className='text-gray-600 font-semibold text-lg'>لا توجد بيانات للعرض</p>
-                </div>
-              )}
+      <div className="w-full flex flex-col gap-y-4 mt-6 sm:mt-4 lg:pr-5">
+        <div className="w-full flex justify-between items-center">
+          <h1 className="text-lg sm:text-xl font-bold">كل المنشآت</h1>
+          {filteredHomeProfiles?.length > 4 && (
+            <div className="flex items-center gap-x-2 bg-[#397a55] hover:bg-[#2a6041] transition-all ease-in-out text-white px-3 py-2 rounded-lg lg:ml-24">
+              <Link
+                to={"/display-all-profiles"}
+                state={{ filteredHomeProfiles }}
+              >
+                عرض المزيد{" "}
+              </Link>
+              <MdKeyboardDoubleArrowLeft className="text-2xl font-bold" />
             </div>
+          )}
+        </div>
+        {filteredHomeProfiles?.length > 0 ? (
+          <div className="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 justify-center items-center gap-2">
+            {filteredHomeProfiles?.slice(0, 4)?.map((profile) => {
+              return (
+                <ProfileCard
+                  key={profile?.id}
+                  logoImg={profile?.logo}
+                  name={profile?.name}
+                  slug={profile?.slug}
+                  activity={profile?.activity_id}
+                />
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex items-center justify-center w-full">
+            <p className="text-gray-600 font-semibold text-lg">
+              لا توجد بيانات للعرض
+            </p>
+          </div>
+        )}
+      </div>
       {/* <div className="w-full flex flex-col gap-y-4 mt-6 sm:mt-4 md:mt-[5%]">
         <div className="w-full flex justify-between items-center">
           <h1 className="text-lg sm:text-xl font-bold">المنشآت الشخصية</h1>

@@ -3,7 +3,10 @@ import Search from "../../components/common/Search";
 import CategoriesListing from "../../components/common/CategoriesListing";
 import CategoryCard from "../../components/common/CategoryCard";
 import { useDispatch, useSelector } from "react-redux";
-import { fetchHomeProfiles, fetchProfiles } from "../../store/reducers/profileSlice";
+import {
+  fetchHomeProfiles,
+  fetchProfiles,
+} from "../../store/reducers/profileSlice";
 import CategorySlideshow from "../../components/common/CategorySlideshow";
 import { useLocation } from "react-router-dom";
 import ProfileCard from "../../components/common/ProfileCard";
@@ -16,21 +19,21 @@ export default function UserDashboard() {
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const profiles = useSelector((state) => state?.profile?.profiles) || [];
-  const homeProfiles = useSelector((state)=> state?.profile?.homeProfiles) || [];
+  const homeProfiles =
+    useSelector((state) => state?.profile?.homeProfiles) || [];
   // const categories = useSelector((state) => state?.category?.categories);
   const loading = useSelector((state) => state?.profile?.loading);
 
   const dispatch = useDispatch();
 
   const location = useLocation();
-  const role = useSelector((state)=>state.auth.role);
+  const role = useSelector((state) => state.auth.role);
 
   useEffect(() => {
     dispatch(fetchProfiles());
     // dispatch(fetchCategories());
     dispatch(fetchHomeProfiles());
   }, [dispatch]);
-
 
   // useEffect(() => {
   //   sessionStorage.removeItem("profileCreated");
@@ -142,11 +145,11 @@ export default function UserDashboard() {
         <CategorySlideshow />
       </div> */}
       <div className="w-full flex flex-col gap-y-2 justify-center items-center mt-[20%] md:mt-[7%] lg:mt-[6%]">
-        <h1 className="text-lg sm:text-2xl font-bold mb-2 mt-1">المنشآت الشخصية</h1>
+        <h1 className="text-lg sm:text-2xl font-bold mb-2 mt-1">
+          المنشآت الشخصية
+        </h1>
         <Search onSearch={setSearchQuery} />
-        <CategoriesListing
-                       onCategorySelect={setSelectedCategory}
-                     />
+        <CategoriesListing onCategorySelect={setSelectedCategory} />
       </div>
 
       {/* <div className='w-full flex flex-col gap-y-4 mt-6 sm:mt-4 lg:pr-5'>
@@ -173,10 +176,11 @@ export default function UserDashboard() {
             </div> */}
       <div className="w-full flex flex-col gap-y-4 mt-6 sm:mt-1 md:mt-[2%]">
         <div className="w-full flex justify-between items-center">
-          
           {filteredProfiles?.length > 8 && (
             <div className="flex items-center gap-x-2 bg-[#397a55] hover:bg-[#2a6041] transition-all ease-in-out text-white px-3 py-2 rounded-lg lg:ml-24">
-              <Link to={"/display-all-profiles"}>عرض المزيد </Link>
+              <Link to={"/display-all-profiles"} state={{ filteredProfiles }}>
+                عرض المزيد{" "}
+              </Link>
               <MdKeyboardDoubleArrowLeft className="text-2xl font-bold" />
             </div>
           )}

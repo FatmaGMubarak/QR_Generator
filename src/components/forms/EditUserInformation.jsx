@@ -339,9 +339,7 @@ function Section({
         }`}
       >
         <div className="overflow-hidden">
-          <div className="p-5 md:p-6 border-t border-[#E2E8F0]">
-            {children}
-          </div>
+          <div className="p-5 md:p-6 border-t border-[#E2E8F0]">{children}</div>
         </div>
       </div>
     </section>
@@ -565,7 +563,7 @@ export default function EditUserInformation() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
-const {
+  const {
     editQrProfile,
     setLogoURL,
     setCoverURL,
@@ -582,8 +580,8 @@ const {
     setTiktokURL,
     setWhatsappURL,
     setWhatsappNumber,
-    setWalletLink, 
-    setInstaLink,  
+    setWalletLink,
+    setInstaLink,
     setEditProfile,
     setEditQrProfile,
     setErrors,
@@ -673,8 +671,8 @@ const {
       instagramURL: profile?.instagram || "",
       tiktokURL: profile?.tiktok || "",
       whatsappNumber: waToLocal(profile?.whatsapp),
-      walletLink: profile?.walletLink || profile?.wallet_link || "",
-      instaLink: profile?.instaLink || profile?.insta_link || "",
+      walletLink: profile?.["wallet-link"] || profile?.wallet_link || "",
+      instaLink: profile?.["insta-link"] || profile?.insta_link || "",
 
       logoURL: profile?.logo || "",
       coverURL: profile?.cover || "",
@@ -706,8 +704,8 @@ const {
       data.append("instagram", values.instagramURL);
       data.append("tiktok", values.tiktokURL);
       data.append("whatsapp", values.whatsappNumber);
-      data.append("walletLink", values.walletLink);
-      data.append("instaLink", values.instaLink);
+      data.append("wallet-link", values.walletLink);
+      data.append("insta-link", values.instaLink);
 
       if (logoFile instanceof File) {
         data.append("logo", logoFile);
@@ -884,7 +882,9 @@ const {
     facebookURL: setFacebookURL,
     instagramURL: setInstagramURL,
     tiktokURL: setTiktokURL,
-    ...(typeof setWalletLink === "function" ? { walletLink: setWalletLink } : {}),
+    ...(typeof setWalletLink === "function"
+      ? { walletLink: setWalletLink }
+      : {}),
     ...(typeof setInstaLink === "function" ? { instaLink: setInstaLink } : {}),
   };
 

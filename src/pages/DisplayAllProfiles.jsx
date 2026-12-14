@@ -3,7 +3,10 @@ import { useDispatch, useSelector } from "react-redux";
 import { useLocation } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
 
-import { fetchHomeProfiles, fetchProfiles } from "../store/reducers/profileSlice";
+import {
+  fetchHomeProfiles,
+  fetchProfiles,
+} from "../store/reducers/profileSlice";
 import ProfileCard from "../components/common/ProfileCard";
 
 const PAGE_SIZE = 9;
@@ -11,20 +14,27 @@ const PAGE_SIZE = 9;
 export default function DisplayAllProfiles() {
   const dispatch = useDispatch();
   const location = useLocation();
-  const role = useSelector((state)=> state.auth.role);
+  const role = useSelector((state) => state.auth.role);
 
-  const profiles = useSelector((state) => state?.profile?.homeProfiles) || [];
+  // const profiles = useSelector((state) => state?.profile?.homeProfiles) || [];
+  const reduxProfiles =
+    useSelector((state) => state?.profile?.homeProfiles) || [];
+
+  const profiles =
+    location.state?.filteredHomeProfiles ??
+    location.state?.filteredProfiles ??
+    reduxProfiles;
+
   const loading = useSelector((state) => state?.profile?.loading);
 
   const [currentPage, setCurrentPage] = useState(1);
 
-  useEffect(() => {
-    dispatch(fetchHomeProfiles());
-  }, [dispatch]);
+  // useEffect(() => {
+  //   dispatch(fetchHomeProfiles());
+  // }, [dispatch]);
 
   const totalPages = Math.max(1, Math.ceil(profiles.length / PAGE_SIZE));
 
-  // Keep currentPage in range if the list shrinks (e.g. after a delete)
   useEffect(() => {
     if (currentPage > totalPages) {
       setCurrentPage(totalPages);
@@ -52,7 +62,9 @@ export default function DisplayAllProfiles() {
   }, [currentPage, totalPages]);
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8  mt-[20%] sm:mt-[7%]" dir="rtl">
+    <div
+      className={`mx-auto w-full max-w-6xl px-4 py-8 ${role !== "admin" && role !== "user" ? "mt-0" : " mt-[20%] sm:mt-[7%]"}`}
+    >
       <h2 className="mb-6 text-center font-['Cairo'] text-2xl font-extrabold text-[#244238] ">
         الصفحات
       </h2>
@@ -113,7 +125,9 @@ export default function DisplayAllProfiles() {
                   >
                     1
                   </button>
-                  {pageNumbers[0] > 2 && <span className="px-1 text-[#91a39b]">…</span>}
+                  {pageNumbers[0] > 2 && (
+                    <span className="px-1 text-[#91a39b]">…</span>
+                  )}
                 </>
               )}
 
